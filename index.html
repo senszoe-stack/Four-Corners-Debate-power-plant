@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>你贊成增建更多電廠嗎？｜教師大螢幕端</title>
+  <title>四角辯論｜教師大螢幕端</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <!-- 議題設定（換議題改這個檔）與共用程式 -->
+  <script src="config.js"></script>
+  <script src="shared.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -107,6 +110,7 @@
 
     .bubble-list { max-height: 32vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(91,75,99,.25) transparent; }
     .bump-anim { animation: bump .45s ease-out; }
+    .hl { background: linear-gradient(transparent 62%, #FFD6A5 62%); padding: 0 .25rem; }
   </style>
 </head>
 
@@ -114,7 +118,7 @@
 
   <!-- 設定提醒 -->
   <div id="configWarn" class="hidden fixed top-0 inset-x-0 z-50 bg-amber-300 text-[#5B4B63] text-center font-bold py-2">
-    ⚠️ 尚未填寫 SUPABASE_URL / SUPABASE_KEY，請先編輯本檔案頂端的 JavaScript 變數。
+    ⚠️ 設定有問題，請編輯 config.js。
   </div>
 
   <!-- 飄浮的可愛小圖樣（由 JS 放入） -->
@@ -132,24 +136,10 @@
 
   <!-- 中央舞台 -->
   <main class="absolute inset-0 z-10 flex flex-col items-center justify-center text-center pointer-events-none px-4 pb-10">
-    <!-- 可愛小燈泡吉祥物 -->
-    <svg viewBox="0 0 140 160" class="w-28 h-32 animate-bob drop-shadow-lg" aria-hidden="true">
-      <g stroke="#F5C04A" stroke-width="5" stroke-linecap="round">
-        <path d="M70 6v12"/><path d="M22 28l9 8"/><path d="M118 28l-9 8"/><path d="M8 70h12"/><path d="M132 70h-12"/>
-      </g>
-      <circle cx="70" cy="74" r="44" fill="#FFE08A" stroke="#F5C04A" stroke-width="4"/>
-      <rect x="50" y="114" width="40" height="26" rx="8" fill="#E3DBEC" stroke="#B9AECB" stroke-width="3"/>
-      <path d="M55 124h30M55 132h30" stroke="#B9AECB" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="54" cy="70" r="5.5" fill="#4A3F55"/><circle cx="86" cy="70" r="5.5" fill="#4A3F55"/>
-      <circle cx="55.8" cy="68" r="1.8" fill="#fff"/><circle cx="87.8" cy="68" r="1.8" fill="#fff"/>
-      <ellipse cx="44" cy="84" rx="7" ry="4.5" fill="#F8A5B8" opacity=".85"/>
-      <ellipse cx="96" cy="84" rx="7" ry="4.5" fill="#F8A5B8" opacity=".85"/>
-      <path d="M60 84q10 11 20 0" stroke="#4A3F55" stroke-width="4" fill="none" stroke-linecap="round"/>
-    </svg>
+    <!-- 吉祥物（config.js 的 MASCOT） -->
+    <div data-mascot="110" class="w-28 h-32 animate-bob drop-shadow-lg" aria-hidden="true"></div>
 
-    <h1 class="mt-3 text-5xl lg:text-6xl font-black leading-tight max-w-3xl text-[#5B4B63]">
-      你贊成增建更多<span class="bg-[linear-gradient(transparent_62%,#FFD6A5_62%)] px-1">電廠</span>嗎？
-    </h1>
+    <h1 id="topicTitle" class="mt-3 text-5xl lg:text-6xl font-black leading-tight max-w-3xl text-[#5B4B63]"></h1>
 
     <p id="classLabel" class="mt-6 px-7 py-2 rounded-full bg-white/85 border-2 border-[#E6C7A6] text-2xl font-bold shadow-md shadow-orange-300/40">尚未設定班級</p>
 
@@ -177,11 +167,11 @@
 
       <div class="flex items-end gap-5 lg:gap-8">
         <div class="flex items-baseline gap-2">
-          <span class="text-xl font-bold text-[#5B4B63]/70">👍 贊成</span>
+          <span id="agreeLabel" class="text-xl font-bold text-[#5B4B63]/70">👍 贊成</span>
           <span id="agreeCount" class="text-5xl font-black tabular-nums inline-block" style="color:#2F8F63">0</span>
         </div>
         <div class="flex items-baseline gap-2">
-          <span class="text-xl font-bold text-[#5B4B63]/70">👎 反對</span>
+          <span id="disagreeLabel" class="text-xl font-bold text-[#5B4B63]/70">👎 反對</span>
           <span id="disagreeCount" class="text-5xl font-black tabular-nums inline-block" style="color:#C2506B">0</span>
         </div>
         <div class="text-[#5B4B63]/50 text-lg pb-1">共 <span id="totalCount" class="tabular-nums">0</span> 票</div>
@@ -189,6 +179,12 @@
     </div>
 
     <div class="flex items-center justify-end gap-3">
+      <button id="histBtn" disabled
+              class="relative rounded-full px-4 py-3 font-bold bg-[#EEF4FB] text-[#2E78B5] border-2 border-[#7DB7E8] shadow-md shadow-sky-300/40 hover:brightness-105 active:scale-95 transition
+                     disabled:opacity-40 disabled:cursor-not-allowed">
+        🕵️ 操作紀錄
+        <span id="histBadge" class="hidden absolute -top-2 -right-2 min-w-[1.6rem] h-[1.6rem] px-1.5 rounded-full bg-[#E0475F] text-white text-sm font-black leading-[1.6rem] text-center shadow"></span>
+      </button>
       <button id="clearBtn" disabled
               class="rounded-full px-4 py-3 font-bold bg-[#FDE3E8] text-[#A63D58] border-2 border-[#F4A3B6] shadow-md shadow-pink-300/40 hover:brightness-105 active:scale-95 transition
                      disabled:opacity-40 disabled:cursor-not-allowed">
@@ -212,6 +208,7 @@
           <li>・理由 <b id="clearArgN">0</b> 則</li>
           <li>・投票 <b id="clearVoteN">0</b> 票</li>
           <li>・並關閉終極投票，學生可以重新填寫</li>
+          <li>・🕵️ 操作紀錄會保留（會記下這次清除）</li>
         </ul>
         <p class="mt-4 text-[#A63D58] font-bold">⚠️ 清除後無法復原，建議先匯出 Excel。</p>
         <div class="mt-6 flex flex-wrap justify-end gap-3">
@@ -223,151 +220,59 @@
     </div>
   </div>
 
+  <!-- 操作紀錄面板 -->
+  <div id="histPanel" class="hidden fixed inset-0 z-50">
+    <div id="histBackdrop" class="absolute inset-0 bg-[#4A3B52]/35"></div>
+    <aside class="absolute top-0 right-0 h-full w-[min(36rem,96vw)] bg-white border-l-2 border-[#E6C7A6] shadow-2xl flex flex-col">
+      <div class="px-6 pt-5 pb-3 border-b-2 border-[#F0E2D0]">
+        <div class="flex items-center gap-3">
+          <h3 class="text-2xl font-black">🕵️ 操作紀錄</h3>
+          <span id="histClass" class="text-[#5B4B63]/60"></span>
+          <button id="histClose" class="ml-auto rounded-full bg-[#F1ECF4] hover:bg-[#E6DDEC] px-4 py-1.5 font-bold active:scale-95 transition">關閉</button>
+        </div>
+        <p id="histSummary" class="mt-2 font-bold"></p>
+        <label class="mt-2 inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="histOnlySus" type="checkbox" class="w-5 h-5 accent-[#E0475F]" />
+          <span>只看可疑的操作</span>
+        </label>
+        <p class="mt-1 text-sm text-[#5B4B63]/60">每次新增、修改都由資料庫自動記錄，學生無法刪改。「裝置」是每台平板的代號；⚠️ 代表值得留意，不一定是作弊（例如兩人共用一台平板）。</p>
+      </div>
+      <div id="histList" class="flex-1 overflow-y-auto px-5 py-4 space-y-3"></div>
+    </aside>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="hidden fixed top-24 left-1/2 z-50 px-6 py-3 rounded-full bg-white border-2 border-[#E6C7A6] text-lg font-bold shadow-xl"></div>
 
 <script>
 /* =====================================================================
- * 設定區：請填入你的 Supabase 專案資訊
+ * 教師大螢幕端｜所有議題內容都在 config.js，這裡一般不需要修改
  * ===================================================================== */
-const SUPABASE_URL = 'https://qtabbosbrdoblhecssrd.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_xBePEbyZJ7gGhbONOuAizg_mWMH2X-t';
+const CFG = window.DEBATE_CONFIG;
+const PROBLEMS = validateConfig(CFG);
+const CONFIGURED = PROBLEMS.length === 0;
+const db = CONFIGURED ? supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY) : null;
 
-/* ===================================================================== */
-const CONFIGURED = !SUPABASE_URL.includes('請替換') && !SUPABASE_KEY.includes('請替換');
-const db = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const TOPIC_ID = CFG.TOPIC_ID;
+const AGREE = CFG.VOTE.agree;
+const DISAGREE = CFG.VOTE.disagree;
+const emptyCounts = () => ({ [AGREE]: 0, [DISAGREE]: 0 });
 
 const $ = (id) => document.getElementById(id);
 
-/* ---------- 可愛小圖樣（手繪 SVG）：發電廠、冷氣機、晶圓、手機、電動機車、樹木、石虎、雲豹 ---------- */
-const ICON_ATTR = 'viewBox="0 0 64 64" style="width:100%;height:100%;overflow:visible" fill="none" stroke="#6B5A73" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
-const ICONS = {
-  /* 發電廠：兩座冷卻水塔 + 白煙 */
-  plant: `<svg ${ICON_ATTR}>
-    <circle cx="22" cy="12" r="5" fill="#fff"/><circle cx="29" cy="7" r="4" fill="#fff"/><circle cx="44" cy="17" r="4.5" fill="#fff"/>
-    <path d="M12 56Q17 40 14 22H32Q29 40 34 56Z" fill="#EDE7F3"/>
-    <path d="M36 56Q40 44 38 30H52Q50 44 54 56Z" fill="#F7D9BD"/>
-    <path d="M6 56H60"/>
-    <circle cx="19.5" cy="38" r="1.7" fill="#4A3F55" stroke="none"/><circle cx="27" cy="38" r="1.7" fill="#4A3F55" stroke="none"/>
-    <path d="M21 43q2.5 3 5 0" stroke-width="2"/>
-    <ellipse cx="16.5" cy="42" rx="2.4" ry="1.6" fill="#F8B4C4" stroke="none"/><ellipse cx="30" cy="42" rx="2.4" ry="1.6" fill="#F8B4C4" stroke="none"/>
-  </svg>`,
-
-  /* 冷氣機：掛壁式 + 涼風 */
-  ac: `<svg ${ICON_ATTR}>
-    <rect x="6" y="12" width="52" height="26" rx="9" fill="#fff"/>
-    <path d="M13 32H51" stroke-width="2"/>
-    <circle cx="23" cy="21" r="1.9" fill="#4A3F55" stroke="none"/><circle cx="41" cy="21" r="1.9" fill="#4A3F55" stroke="none"/>
-    <path d="M29 23.5q3 3 6 0" stroke-width="2"/>
-    <ellipse cx="16" cy="25" rx="3" ry="2" fill="#F8B4C4" stroke="none"/><ellipse cx="48" cy="25" rx="3" ry="2" fill="#F8B4C4" stroke="none"/>
-    <path d="M18 43q-4 5 0 11" stroke="#7DB7E8"/><path d="M32 43q-4 5 0 11" stroke="#7DB7E8"/><path d="M46 43q-4 5 0 11" stroke="#7DB7E8"/>
-  </svg>`,
-
-  /* 晶圓：圓盤 + 方格晶粒 + 反光 */
-  wafer: `<svg ${ICON_ATTR}>
-    <defs>
-      <linearGradient id="wfg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D9C9F2"/><stop offset=".5" stop-color="#BFE0F5"/><stop offset="1" stop-color="#C9F0DA"/></linearGradient>
-      <clipPath id="wfc"><circle cx="32" cy="32" r="25"/></clipPath>
-    </defs>
-    <circle cx="32" cy="32" r="25" fill="url(#wfg)"/>
-    <g clip-path="url(#wfc)" stroke="#8FA6C9" stroke-width="1.2">
-      <path d="M13 6V58M19 6V58M25 6V58M31 6V58M37 6V58M43 6V58M49 6V58"/>
-      <path d="M6 13H58M6 19H58M6 25H58M6 31H58M6 37H58M6 43H58M6 49H58"/>
-    </g>
-    <circle cx="32" cy="32" r="25"/>
-    <path d="M16 22Q20 14 29 11" stroke="#fff" stroke-width="3.2"/>
-    <path d="M27 57h10" stroke-width="2"/>
-  </svg>`,
-
-  /* 手機：笑臉螢幕 */
-  phone: `<svg ${ICON_ATTR}>
-    <rect x="18" y="5" width="28" height="54" rx="8" fill="#fff"/>
-    <rect x="22" y="12" width="20" height="38" rx="3" fill="#BFE1F7" stroke-width="1.6"/>
-    <path d="M28 8.5H36" stroke-width="2"/>
-    <circle cx="28" cy="28" r="1.8" fill="#4A3F55" stroke="none"/><circle cx="36" cy="28" r="1.8" fill="#4A3F55" stroke="none"/>
-    <path d="M29 33q3 3 6 0" stroke-width="1.8"/>
-    <ellipse cx="25.5" cy="32" rx="2" ry="1.4" fill="#F8B4C4" stroke="none"/><ellipse cx="38.5" cy="32" rx="2" ry="1.4" fill="#F8B4C4" stroke="none"/>
-    <circle cx="32" cy="54.5" r="1.6" fill="#6B5A73" stroke="none"/>
-  </svg>`,
-
-  /* 電動機車：薄荷綠車身 + 閃電 */
-  scooter: `<svg ${ICON_ATTR}>
-    <path d="M44 38L47 17H55" />
-    <circle cx="53" cy="22" r="2.2" fill="#FFD86B" stroke-width="1.6"/>
-    <path d="M16 44Q15 33 25 33H38Q44 33 46 40L48 44Z" fill="#8FD6B1"/>
-    <path d="M19 31H33" stroke="#4A3F55" stroke-width="4"/>
-    <circle cx="14" cy="47" r="8" fill="#4A3F55"/><circle cx="14" cy="47" r="3" fill="#E6DDEC" stroke="none"/>
-    <circle cx="50" cy="47" r="8" fill="#4A3F55"/><circle cx="50" cy="47" r="3" fill="#E6DDEC" stroke="none"/>
-    <path d="M33 34L27 41H32L30 47L37 39H32Z" fill="#FFD86B" stroke-width="1.8"/>
-  </svg>`,
-
-  /* 樹木：圓圓的樹冠 + 笑臉 */
-  tree: `<svg ${ICON_ATTR}>
-    <rect x="28" y="40" width="8" height="18" rx="3" fill="#D2A77C"/>
-    <circle cx="32" cy="21" r="15" fill="#9ADBB5"/>
-    <circle cx="19" cy="34" r="11" fill="#9ADBB5"/>
-    <circle cx="45" cy="34" r="11" fill="#9ADBB5"/>
-    <circle cx="32" cy="33" r="14" fill="#9ADBB5" stroke="none"/>
-    <circle cx="27" cy="30" r="1.8" fill="#4A3F55" stroke="none"/><circle cx="37" cy="30" r="1.8" fill="#4A3F55" stroke="none"/>
-    <path d="M29 35q3 3 6 0" stroke-width="2"/>
-    <ellipse cx="23.5" cy="34" rx="2.5" ry="1.7" fill="#F8B4C4" stroke="none"/><ellipse cx="40.5" cy="34" rx="2.5" ry="1.7" fill="#F8B4C4" stroke="none"/>
-    <path d="M18 58H46"/>
-  </svg>`,
-
-  /* 石虎：圓耳、額頭兩道深色縱紋、斑點 */
-  leopardcat: `<svg ${ICON_ATTR}>
-    <circle cx="15" cy="17" r="8" fill="#D9A66C"/><circle cx="49" cy="17" r="8" fill="#D9A66C"/>
-    <circle cx="15" cy="18" r="4" fill="#F8D3C0" stroke="none"/><circle cx="49" cy="18" r="4" fill="#F8D3C0" stroke="none"/>
-    <ellipse cx="32" cy="37" rx="23" ry="19" fill="#D9A66C"/>
-    <path d="M26 20Q27 26 25 31" stroke="#5A3E2B" stroke-width="3"/><path d="M38 20Q37 26 39 31" stroke="#5A3E2B" stroke-width="3"/>
-    <path d="M21 32Q24 28 26.500 29" stroke="#FFF4E6" stroke-width="2"/><path d="M43 32Q40 28 37.500 29" stroke="#FFF4E6" stroke-width="2"/>
-    <g fill="#7A4E2D" stroke="none"><circle cx="13" cy="36" r="1.8"/><circle cx="51" cy="36" r="1.8"/><circle cx="17" cy="45" r="1.8"/><circle cx="47" cy="45" r="1.8"/><circle cx="32" cy="22" r="1.5"/></g>
-    <circle cx="24" cy="36" r="3.2" fill="#3F3447" stroke="none"/><circle cx="40" cy="36" r="3.2" fill="#3F3447" stroke="none"/>
-    <circle cx="25" cy="35" r="1" fill="#fff" stroke="none"/><circle cx="41" cy="35" r="1" fill="#fff" stroke="none"/>
-    <ellipse cx="32" cy="46" rx="9" ry="7" fill="#FFF4E6" stroke="none"/>
-    <path d="M30 42H34L32 45Z" fill="#E88FA5" stroke-width="1.4"/>
-    <path d="M32 45V47M32 47q-3 3-6 0M32 47q3 3 6 0" stroke-width="1.8"/>
-  </svg>`,
-
-  /* 雲豹：雲朵狀斑塊、額頭短紋 */
-  cloudedleopard: `<svg ${ICON_ATTR}>
-    <circle cx="16" cy="18" r="7" fill="#D9C79E"/><circle cx="48" cy="18" r="7" fill="#D9C79E"/>
-    <circle cx="16" cy="19" r="3.500" fill="#8B7A5E" stroke="none"/><circle cx="48" cy="19" r="3.500" fill="#8B7A5E" stroke="none"/>
-    <ellipse cx="32" cy="37" rx="23" ry="18" fill="#D9C79E"/>
-    <g transform="translate(8 8) scale(.75)"><path d="M7 38a4 4 0 0 1 3-6a5 5 0 0 1 9-1a4 4 0 0 1 3 6q-7 3-15 1z" fill="#B59F76" stroke="#5A4A3A" stroke-width="1.8"/></g>
-    <g transform="translate(64 0) scale(-1 1)"><g transform="translate(8 8) scale(.75)"><path d="M7 38a4 4 0 0 1 3-6a5 5 0 0 1 9-1a4 4 0 0 1 3 6q-7 3-15 1z" fill="#B59F76" stroke="#5A4A3A" stroke-width="1.8"/></g></g>
-    <path d="M28 21V27M36 21V27" stroke="#5A4A3A" stroke-width="2.4"/>
-    <circle cx="27" cy="37" r="3.200" fill="#3F3447" stroke="none"/><circle cx="37" cy="37" r="3.200" fill="#3F3447" stroke="none"/>
-    <circle cx="28" cy="36" r="1" fill="#fff" stroke="none"/><circle cx="38" cy="36" r="1" fill="#fff" stroke="none"/>
-    <ellipse cx="32" cy="46.500" rx="8" ry="5.500" fill="#F4EBD5" stroke="none"/>
-    <path d="M30 42.500H34L32 45Z" fill="#D88AA0" stroke-width="1.4"/>
-    <path d="M32 45V47M32 47q-3 3-6 0M32 47q3 3 6 0" stroke-width="1.8"/>
-  </svg>`,
-};
-
-/* 在 #floatHost 放上會輕輕飄浮的小圖樣。list: [{ icon, pos, size, op }] */
-function renderFloaters(list) {
-  const host = document.getElementById('floatHost');
-  if (!host) return;
-  host.innerHTML = list.map((f, i) =>
-    `<div class="absolute animate-float" style="${f.pos};width:${f.size}px;height:${f.size}px;opacity:${f.op};animation-delay:-${(i * 0.9).toFixed(1)}s;filter:drop-shadow(0 4px 4px rgba(90,60,70,.2))">${ICONS[f.icon]}</div>`
-  ).join('');
-}
-
-/* 四個角落的島：左上、右上、左下、右下（accent 為底色、ink 為較深的文字色） */
-const ISLANDS = [
-  { key: '非常贊成',   emoji: '🥰', pos: 'top-6 left-6',      accent: '#7CCBA2', ink: '#2F8F63' },
-  { key: '大部分贊成', emoji: '🙂', pos: 'top-6 right-6',     accent: '#7DB7E8', ink: '#2E78B5' },
-  { key: '大部分反對', emoji: '🤔', pos: 'bottom-28 left-6',  accent: '#F5A25D', ink: '#B8620F' },
-  { key: '非常反對',   emoji: '😤', pos: 'bottom-28 right-6', accent: '#EF8FA6', ink: '#C2506B' },
-];
+/* 四個角落的島：左上、右上、左下、右下（內容來自 config.js） */
+const POS = ['top-6 left-6', 'top-6 right-6', 'bottom-28 left-6', 'bottom-28 right-6'];
+const ISLANDS = CFG.ISLANDS.slice(0, 4).map((isl, i) => ({ ...isl, pos: POS[i] }));
 
 /* ---------- 狀態 ---------- */
 let currentClass = '';
 let channel = null;
 let votingOpen = false;
-let voteCounts = { '贊成': 0, '反對': 0 };
+let voteCounts = emptyCounts();
 const seenArgIds = new Set();
+const bubbleById = new Map();   // 理由 id -> { el, island }（學生修改時用）
+let history = [];               // 本議題本班的操作紀錄（由資料庫自動寫入）
+let susArgIds = new Set();      // 有可疑操作的理由 id
 const islandRefs = {};   // key -> { root, list, countEl, n }
 
 /* ---------- 小工具 ---------- */
@@ -407,9 +312,9 @@ function buildIslands() {
     root.innerHTML = `
       <div class="island-shell">
         <button type="button" class="island-head w-full h-14 flex items-center gap-3 px-4 text-left">
-          <span class="text-2xl leading-none">${isl.emoji}</span>
-          <span class="font-black text-xl" style="color:${isl.ink}">${isl.key}</span>
-          <span class="count ml-auto min-w-[2rem] text-center rounded-full px-2.5 py-0.5 text-base font-black text-[#4A3F55] tabular-nums" style="background:${isl.accent}">0</span>
+          <span class="text-2xl leading-none">${esc(isl.emoji)}</span>
+          <span class="font-black text-xl" style="color:${esc(isl.ink)}">${esc(isl.key)}</span>
+          <span class="count ml-auto min-w-[2rem] text-center rounded-full px-2.5 py-0.5 text-base font-black text-[#4A3F55] tabular-nums" style="background:${esc(isl.accent)}">0</span>
           <svg class="chev w-5 h-5 text-[#5B4B63]/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="island-body">
@@ -439,6 +344,48 @@ function resetIslands() {
     r.root.classList.remove('open', 'pulse');
   });
   seenArgIds.clear();
+  bubbleById.clear();
+}
+
+/* 氣泡內容：[座號] 姓名：理由（修改過會標示 ✏️） */
+function fillBubble(b, row, isl) {
+  b.textContent = '';
+  b.style.background = isl.accent + '30';
+  b.style.border = `2px solid ${isl.accent}`;
+  const who = document.createElement('span');
+  who.className = 'font-black';
+  who.style.color = isl.ink;
+  who.textContent = `[${row.seat}] ${row.name}：`;
+  const why = document.createElement('span');
+  why.style.color = '#4A3F55';
+  why.textContent = row.reason;
+  b.append(who, why);
+  if (row.updated_at) {
+    const tag = document.createElement('span');
+    tag.className = 'ml-1 text-sm text-[#5B4B63]/50 whitespace-nowrap';
+    tag.textContent = '✏️已修改';
+    b.append(tag);
+  }
+}
+
+/* 學生修改理由：同一個島就原地更新；換了立場就搬到新的島 */
+function onArgumentUpdate(row) {
+  if (!mine(row)) return;
+  const cur = bubbleById.get(row.id);
+  if (!cur) { onArgument(row, true); return; }
+  const isl = ISLANDS.find((i) => i.key === row.island);
+  if (!isl) return;
+  if (cur.island === row.island) {
+    fillBubble(cur.el, row, isl);
+    cur.el.classList.remove('animate-bubble-in'); void cur.el.offsetWidth; cur.el.classList.add('animate-bubble-in');
+    return;
+  }
+  const oldRef = islandRefs[cur.island];
+  cur.el.remove();
+  oldRef.n = Math.max(0, oldRef.n - 1);
+  oldRef.countEl.textContent = String(oldRef.n);
+  bubbleById.delete(row.id);
+  addBubble(row, true);
 }
 
 /* 新增氣泡卡片：格式 [座號] 姓名：理由 */
@@ -452,17 +399,10 @@ function addBubble(row, live) {
   b.style.background = isl.accent + '30';
   b.style.border = `2px solid ${isl.accent}`;
 
-  const who = document.createElement('span');
-  who.className = 'font-black';
-  who.style.color = isl.ink;
-  who.textContent = `[${row.seat}] ${row.name}：`;
-
-  const why = document.createElement('span');
-  why.style.color = '#4A3F55';
-  why.textContent = row.reason;
-
-  b.append(who, why);
+  fillBubble(b, row, isl);
   ref.list.appendChild(b);
+  bubbleById.set(row.id, { el: b, island: row.island });
+  if (susArgIds.has(row.id)) { b.style.outline = '3px dashed #E0475F'; b.style.outlineOffset = '2px'; }
 
   ref.n += 1;
   ref.countEl.textContent = String(ref.n);
@@ -477,16 +417,170 @@ function addBubble(row, live) {
   ref.list.scrollTo({ top: ref.list.scrollHeight, behavior: live ? 'smooth' : 'auto' });
 }
 
+/* 只接受「本議題 + 本班」的資料 */
+const mine = (row) => row && row.topic === TOPIC_ID && row.class_name === currentClass;
+
 function onArgument(row, live = true) {
-  if (!row || row.class_name !== currentClass) return;
+  if (!mine(row)) return;
   if (seenArgIds.has(row.id)) return;
   seenArgIds.add(row.id);
   addBubble(row, live);
 }
 
+/* ---------- 操作紀錄 ---------- */
+const hhmm = (t) => new Date(t).toLocaleTimeString('zh-TW', { hour12: false });
+const devLabel = (d) => (d ? '#' + d : '（未記錄）');
+
+/* 找出值得留意的操作，回傳每筆紀錄的提醒文字 */
+function analyzeHistory() {
+  const creatorDev = {};                 // 理由 id -> 送出它的裝置
+  const seatsByDev = {};                 // 裝置 -> 操作過的座號
+  history.forEach((h) => {
+    if (h.action === '新增' && h.device_id) creatorDev[h.arg_id] = h.device_id;
+    if ((h.action === '新增' || h.action === '修改') && h.device_id) {
+      (seatsByDev[h.device_id] = seatsByDev[h.device_id] || new Set()).add(h.seat);
+    }
+  });
+  susArgIds = new Set();
+  let n = 0;
+  history.forEach((h) => {
+    const f = [];
+    if (h.action === '修改' && h.device_id && creatorDev[h.arg_id] && creatorDev[h.arg_id] !== h.device_id) {
+      f.push(`用不同的裝置修改（原本由 ${devLabel(creatorDev[h.arg_id])} 送出）`);
+    }
+    if (h.device_id && seatsByDev[h.device_id] && seatsByDev[h.device_id].size > 1) {
+      f.push(`這台裝置操作過 ${seatsByDev[h.device_id].size} 個座號：${[...seatsByDev[h.device_id]].sort((a, b) => a - b).join('、')} 號`);
+    }
+    if (h.actor_name && h.row_name && h.actor_name.trim() !== h.row_name.trim()) {
+      f.push(`操作時登入的姓名是「${h.actor_name}」，不是「${h.row_name}」`);
+    }
+    h._flags = f;
+    if (f.length) { n += 1; if (h.arg_id != null) susArgIds.add(h.arg_id); }
+  });
+  return n;
+}
+
+function markSuspiciousBubbles() {
+  bubbleById.forEach((v, id) => {
+    const sus = susArgIds.has(id);
+    v.el.style.outline = sus ? '3px dashed #E0475F' : '';
+    v.el.style.outlineOffset = sus ? '2px' : '';
+    v.el.title = sus ? '⚠️ 這則理由有可疑的操作，請看「操作紀錄」' : '';
+  });
+}
+
+function renderHistory() {
+  const n = analyzeHistory();
+  const badge = $('histBadge');
+  badge.textContent = String(n);
+  badge.classList.toggle('hidden', n === 0);
+  markSuspiciousBubbles();
+  if ($('histPanel').classList.contains('hidden')) return;
+
+  const edits = history.filter((h) => h.action === '修改').length;
+  $('histClass').textContent = currentClass;
+  $('histSummary').innerHTML = `共 ${history.length} 筆紀錄・修改 ${edits} 次・` +
+    (n ? `<span style="color:#E0475F">⚠️ 可疑 ${n} 筆</span>` : '<span style="color:#2F8F63">✅ 沒有可疑操作</span>');
+
+  const only = $('histOnlySus').checked;
+  const list = $('histList');
+  list.innerHTML = '';
+
+  // 由新到舊；同一秒內連續的「刪除」（老師清除）合併成一筆
+  const items = [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i];
+    const last = items[items.length - 1];
+    if (h.action === '刪除' && last && last.kind === 'clear' && Math.abs(new Date(last.at) - new Date(h.created_at)) < 5000) { last.n += 1; continue; }
+    items.push(h.action === '刪除' ? { kind: 'clear', at: h.created_at, n: 1 } : { kind: 'row', h });
+  }
+
+  let shown = 0;
+  items.forEach((it) => {
+    if (it.kind === 'clear') {
+      if (only) return;
+      const d = document.createElement('div');
+      d.className = 'text-center text-sm text-[#5B4B63]/60 py-1';
+      d.textContent = `—— ${hhmm(it.at)}　🧹 刪除 ${it.n} 則理由（老師清除資料） ——`;
+      list.append(d); shown++;
+      return;
+    }
+    const h = it.h;
+    if (only && !h._flags.length) return;
+    const isl = (k) => ISLANDS.find((x) => x.key === k);
+    const card = document.createElement('div');
+    card.className = 'rounded-2xl px-4 py-3 border-2';
+    card.style.borderColor = h._flags.length ? '#F4A3B6' : '#EFE4D6';
+    card.style.background = h._flags.length ? '#FFF4F6' : '#FFFCF7';
+
+    const head = document.createElement('div');
+    head.className = 'flex items-center gap-2 flex-wrap';
+    const tag = document.createElement('span');
+    tag.className = 'rounded-full px-2.5 py-0.5 text-sm font-black';
+    tag.style.background = h.action === '新增' ? '#DDF3E8' : '#E8F2FB';
+    tag.style.color = h.action === '新增' ? '#2F8F63' : '#2E78B5';
+    tag.textContent = h.action === '新增' ? '➕ 新增' : '✏️ 修改';
+    const who = document.createElement('b');
+    who.textContent = `[${h.seat}] ${h.row_name || ''}`;
+    const tm = document.createElement('span');
+    tm.className = 'ml-auto text-sm text-[#5B4B63]/60 tabular-nums';
+    tm.textContent = hhmm(h.created_at);
+    head.append(tag, who, tm);
+    card.append(head);
+
+    const body = document.createElement('div');
+    body.className = 'mt-1.5 leading-relaxed break-words';
+    const stance = (k) => { const i = isl(k); const sp = document.createElement('b'); sp.textContent = (i ? i.emoji + ' ' : '') + (k || ''); if (i) sp.style.color = i.ink; return sp; };
+    if (h.action === '修改') {
+      const l1 = document.createElement('div');
+      if (h.old_island !== h.new_island) { l1.append('立場：', stance(h.old_island), ' → ', stance(h.new_island)); }
+      else { l1.append('立場不變：', stance(h.new_island)); }
+      body.append(l1);
+      if (h.old_reason !== h.new_reason) {
+        const o = document.createElement('div'); o.className = 'text-[#5B4B63]/50 line-through'; o.textContent = h.old_reason || '';
+        const nn = document.createElement('div'); nn.textContent = '→ ' + (h.new_reason || '');
+        body.append(o, nn);
+      }
+    } else {
+      const l1 = document.createElement('div'); l1.append(stance(h.new_island), '：', h.new_reason || '');
+      body.append(l1);
+    }
+    card.append(body);
+
+    const meta = document.createElement('div');
+    meta.className = 'mt-1.5 text-sm text-[#5B4B63]/60';
+    meta.textContent = `裝置 ${devLabel(h.device_id)}` + (h.actor_name ? `・登入姓名：${h.actor_name}` : '');
+    card.append(meta);
+
+    h._flags.forEach((f) => {
+      const w = document.createElement('div');
+      w.className = 'mt-1 text-sm font-bold text-[#C2334F]';
+      w.textContent = '⚠️ ' + f;
+      card.append(w);
+    });
+    list.append(card); shown++;
+  });
+  if (!shown) {
+    const e = document.createElement('p');
+    e.className = 'text-center text-[#5B4B63]/50 py-8';
+    e.textContent = only ? '沒有可疑的操作 👍' : '還沒有任何紀錄';
+    list.append(e);
+  }
+}
+
+function openHistory() { if (!currentClass) return; $('histPanel').classList.remove('hidden'); renderHistory(); }
+function closeHistory() { $('histPanel').classList.add('hidden'); }
+
+function onHistory(row) {
+  if (!mine(row)) return;
+  if (history.some((h) => h.id === row.id)) return;
+  history.push(row);
+  renderHistory();
+}
+
 /* ---------- 投票數 ---------- */
 function renderVoteCounts(animate = false) {
-  const a = voteCounts['贊成'], d = voteCounts['反對'];
+  const a = voteCounts[AGREE], d = voteCounts[DISAGREE];
   $('agreeCount').textContent = a;
   $('disagreeCount').textContent = d;
   $('totalCount').textContent = a + d;
@@ -512,6 +606,10 @@ function renderVotingUI() {
   }
 }
 
+function statusRow(cls, open) {
+  return { topic: TOPIC_ID, class_name: cls, voting_open: open, updated_at: new Date().toISOString() };
+}
+
 async function toggleVoting() {
   if (!db || !currentClass) return;
   const next = !votingOpen;
@@ -519,14 +617,11 @@ async function toggleVoting() {
   votingOpen = next;
   renderVotingUI();
 
-  const { error } = await db.from('system_status').upsert(
-    { class_name: currentClass, voting_open: next, updated_at: new Date().toISOString() },
-    { onConflict: 'class_name' }
-  );
+  const { error } = await db.from('system_status').upsert(statusRow(currentClass, next), { onConflict: 'topic,class_name' });
   if (error) {
     votingOpen = prev;
     renderVotingUI();
-    toast('更新失敗：' + error.message);
+    toast('更新失敗：' + explainErr(error), 4200);
     return;
   }
   toast(next ? '✅ 已開放終極投票' : '🔒 已關閉終極投票');
@@ -536,7 +631,7 @@ async function toggleVoting() {
 async function setClass(name) {
   name = (name || '').trim();
   if (!name) { toast('請輸入班級名稱'); return; }
-  if (!db) { toast('請先填寫 Supabase 設定'); return; }
+  if (!db) { toast('請先修正 config.js 的設定'); return; }
 
   currentClass = name;
   localStorage.setItem('debate_teacher_class', name);
@@ -544,9 +639,11 @@ async function setClass(name) {
   $('classLabel').textContent = '🏫 ' + name;
   $('exportBtn').disabled = false;
   $('clearBtn').disabled = false;
+  $('histBtn').disabled = false;
+  history = [];
 
   resetIslands();
-  voteCounts = { '贊成': 0, '反對': 0 };
+  voteCounts = emptyCounts();
   votingOpen = false;
   renderVoteCounts();
   renderVotingUI();
@@ -557,21 +654,26 @@ async function setClass(name) {
 
 async function subscribeClass(cls) {
   if (channel) { await db.removeChannel(channel); channel = null; }
+  // Realtime 只能用一個欄位篩選，所以先篩班級，再在程式裡篩議題
   const filter = `class_name=eq.${cls}`;
 
   channel = db.channel('teacher-' + Date.now())
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'arguments', filter },
       (p) => onArgument(p.new, true))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'arguments', filter },
+      (p) => onArgumentUpdate(p.new))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'argument_history', filter },
+      (p) => onHistory(p.new))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'votes', filter },
       (p) => {
-        if (!p.new || p.new.class_name !== currentClass) return;
+        if (!mine(p.new)) return;
         if (voteCounts[p.new.choice] === undefined) return;
         voteCounts[p.new.choice] += 1;
         renderVoteCounts(true);
       })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'system_status', filter },
       (p) => {
-        if (!p.new || p.new.class_name !== currentClass) return;
+        if (!mine(p.new)) return;
         votingOpen = !!p.new.voting_open;
         renderVotingUI();
       })
@@ -583,29 +685,35 @@ async function subscribeClass(cls) {
 }
 
 async function loadClassData(cls) {
-  const [a, v, s] = await Promise.all([
-    db.from('arguments').select('*').eq('class_name', cls).order('created_at', { ascending: true }),
-    db.from('votes').select('choice').eq('class_name', cls),
-    db.from('system_status').select('*').eq('class_name', cls).maybeSingle(),
+  const [a, v, s, hs] = await Promise.all([
+    db.from('arguments').select('*').eq('topic', TOPIC_ID).eq('class_name', cls).order('created_at', { ascending: true }),
+    db.from('votes').select('choice').eq('topic', TOPIC_ID).eq('class_name', cls),
+    db.from('system_status').select('*').eq('topic', TOPIC_ID).eq('class_name', cls).maybeSingle(),
+    db.from('argument_history').select('*').eq('topic', TOPIC_ID).eq('class_name', cls).order('id', { ascending: true }),
   ]);
   if (cls !== currentClass) return; // 期間已切換班級
 
-  if (a.error) toast('讀取理由失敗：' + a.error.message);
+  if (hs.error) { history = []; console.warn('讀取操作紀錄失敗', hs.error); }
+  else history = hs.data || [];
+
+  if (a.error) toast('讀取理由失敗：' + explainErr(a.error), 5000);
   else (a.data || []).forEach((row) => onArgument(row, false));
 
-  if (v.error) toast('讀取投票失敗：' + v.error.message);
+  if (v.error) toast('讀取投票失敗：' + explainErr(v.error), 5000);
   else {
-    voteCounts = { '贊成': 0, '反對': 0 };
+    voteCounts = emptyCounts();
     (v.data || []).forEach((r) => { if (voteCounts[r.choice] !== undefined) voteCounts[r.choice] += 1; });
     renderVoteCounts();
   }
 
   votingOpen = !!(s.data && s.data.voting_open);
   renderVotingUI();
+  renderHistory();
+  if (hs.error) toast('讀取操作紀錄失敗：' + explainErr(hs.error) + '（請執行最新版 schema.sql）', 5000);
 }
 
 /* ---------- 匯出 Excel（含圓餅圖） ---------- */
-function drawPieDataURL(agree, disagree, title) {
+function drawPieDataURL(agree, disagree, title, subtitle) {
   const W = 720, H = 480;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -614,12 +722,19 @@ function drawPieDataURL(agree, disagree, title) {
   g.fillRect(0, 0, W, H);
 
   g.fillStyle = '#111827';
-  g.font = 'bold 28px "Noto Sans TC", sans-serif';
+  g.font = 'bold 26px "Noto Sans TC", sans-serif';
   g.textAlign = 'center';
-  g.fillText(title, W / 2, 44);
+  g.fillText(title, W / 2, 40, W - 40);
+  g.fillStyle = '#6b7280';
+  g.font = '20px "Noto Sans TC", sans-serif';
+  g.fillText(subtitle, W / 2, 70, W - 40);
 
   const total = agree + disagree;
-  const cx = 230, cy = 275, r = 165;
+  const cx = 230, cy = 285, r = 160;
+  const slices = [
+    { label: AGREE,    v: agree,    color: '#10b981' },
+    { label: DISAGREE, v: disagree, color: '#f43f5e' },
+  ];
 
   if (total === 0) {
     g.fillStyle = '#e5e7eb';
@@ -628,10 +743,6 @@ function drawPieDataURL(agree, disagree, title) {
     g.font = 'bold 28px "Noto Sans TC", sans-serif';
     g.fillText('尚無投票', cx, cy + 10);
   } else {
-    const slices = [
-      { label: '贊成', v: agree,    color: '#10b981' },
-      { label: '反對', v: disagree, color: '#f43f5e' },
-    ];
     let start = -Math.PI / 2;
     slices.forEach((s) => {
       if (s.v === 0) return;
@@ -656,23 +767,19 @@ function drawPieDataURL(agree, disagree, title) {
   }
 
   // 圖例
-  const legend = [
-    { label: '贊成', v: agree,    color: '#10b981' },
-    { label: '反對', v: disagree, color: '#f43f5e' },
-  ];
   g.textAlign = 'left';
-  legend.forEach((l, i) => {
-    const y = 200 + i * 60;
+  slices.forEach((l, i) => {
+    const y = 210 + i * 60;
     g.fillStyle = l.color;
-    g.fillRect(450, y, 30, 30);
+    g.fillRect(440, y, 30, 30);
     g.fillStyle = '#111827';
-    g.font = 'bold 26px "Noto Sans TC", sans-serif';
+    g.font = 'bold 24px "Noto Sans TC", sans-serif';
     const pct = total ? Math.round((l.v / total) * 100) : 0;
-    g.fillText(`${l.label}：${l.v} 票 (${pct}%)`, 495, y + 25);
+    g.fillText(`${l.label}：${l.v} 票 (${pct}%)`, 482, y + 25, W - 492);
   });
   g.fillStyle = '#6b7280';
   g.font = '22px "Noto Sans TC", sans-serif';
-  g.fillText(`總票數：${total}`, 450, 340);
+  g.fillText(`總票數：${total}`, 440, 350);
 
   return c.toDataURL('image/png');
 }
@@ -687,6 +794,9 @@ function styleHeaderRow(row, from, to) {
   row.height = 24;
 }
 
+/* 檔名不能有 \ / : * ? " < > | */
+const safeName = (s) => String(s).replace(/[\\/:*?"<>|？：]/g, '').slice(0, 40);
+
 async function exportExcel() {
   if (!db || !currentClass) { toast('請先設定班級'); return; }
   const btn = $('exportBtn');
@@ -696,16 +806,16 @@ async function exportExcel() {
 
   try {
     const [a, v] = await Promise.all([
-      db.from('arguments').select('*').eq('class_name', currentClass).order('created_at', { ascending: true }),
-      db.from('votes').select('*').eq('class_name', currentClass).order('seat', { ascending: true }),
+      db.from('arguments').select('*').eq('topic', TOPIC_ID).eq('class_name', currentClass).order('created_at', { ascending: true }),
+      db.from('votes').select('*').eq('topic', TOPIC_ID).eq('class_name', currentClass).order('seat', { ascending: true }),
     ]);
     if (a.error) throw a.error;
     if (v.error) throw v.error;
 
     const args = a.data || [];
     const votes = v.data || [];
-    const agree = votes.filter((x) => x.choice === '贊成').length;
-    const disagree = votes.filter((x) => x.choice === '反對').length;
+    const agree = votes.filter((x) => x.choice === AGREE).length;
+    const disagree = votes.filter((x) => x.choice === DISAGREE).length;
 
     const wb = new ExcelJS.Workbook();
     wb.creator = '四角辯論';
@@ -719,11 +829,15 @@ async function exportExcel() {
       { header: '姓名',     key: 'name',       width: 14 },
       { header: '選擇的島', key: 'island',     width: 14 },
       { header: '理由',     key: 'reason',     width: 80 },
+      { header: '第幾則',   key: 'slot',       width: 8 },
+      { header: '最後修改', key: 'updated',    width: 18 },
     ];
-    args.forEach((r) => ws1.addRow({
+    const fmtT = (t) => (t ? new Date(t).toLocaleString('zh-TW', { hour12: false }) : '');
+    args.slice().sort((x, y) => x.seat - y.seat || (x.slot || 1) - (y.slot || 1)).forEach((r) => ws1.addRow({
       class_name: r.class_name, seat: r.seat, name: r.name, island: r.island, reason: r.reason,
+      slot: r.slot || 1, updated: fmtT(r.updated_at),
     }));
-    styleHeaderRow(ws1.getRow(1), 1, 5);
+    styleHeaderRow(ws1.getRow(1), 1, 7);
     ws1.eachRow((row, n) => {
       if (n === 1) return;
       row.alignment = { vertical: 'top', wrapText: true };
@@ -751,15 +865,49 @@ async function exportExcel() {
     ws2.getCell('G1').value = '票數';
     styleHeaderRow(ws2.getRow(1), 6, 7);
     ws2.getRow(1).height = 24;
-    ws2.getCell('F2').value = '贊成';  ws2.getCell('G2').value = agree;
-    ws2.getCell('F3').value = '反對';  ws2.getCell('G3').value = disagree;
-    ws2.getCell('F4').value = '總計';  ws2.getCell('G4').value = agree + disagree;
+    ws2.getCell('F2').value = AGREE;    ws2.getCell('G2').value = agree;
+    ws2.getCell('F3').value = DISAGREE; ws2.getCell('G3').value = disagree;
+    ws2.getCell('F4').value = '總計';   ws2.getCell('G4').value = agree + disagree;
     ['F4', 'G4'].forEach((k) => { ws2.getCell(k).font = { bold: true }; });
     ws2.getColumn(7).alignment = { horizontal: 'center' };
 
-    const dataUrl = drawPieDataURL(agree, disagree, `${currentClass} 終極投票結果`);
+    const dataUrl = drawPieDataURL(agree, disagree, topicText(), `${currentClass}｜終極投票結果`);
     const imgId = wb.addImage({ base64: dataUrl.split(',')[1], extension: 'png' });
     ws2.addImage(imgId, { tl: { col: 5, row: 5 }, ext: { width: 720, height: 480 } });
+
+    /* 工作表 3：操作紀錄 */
+    const hr = await db.from('argument_history').select('*').eq('topic', TOPIC_ID).eq('class_name', currentClass).order('id', { ascending: true });
+    if (!hr.error) {
+      history = hr.data || [];
+      analyzeHistory();
+      const wsH = wb.addWorksheet('操作紀錄');
+      wsH.columns = [
+        { header: '時間', key: 't', width: 20 }, { header: '座號', key: 'seat', width: 7 }, { header: '姓名', key: 'name', width: 12 },
+        { header: '動作', key: 'act', width: 8 }, { header: '原立場', key: 'oi', width: 12 }, { header: '原理由', key: 'or', width: 40 },
+        { header: '新立場', key: 'ni', width: 12 }, { header: '新理由', key: 'nr', width: 40 }, { header: '裝置', key: 'dev', width: 12 },
+        { header: '登入姓名', key: 'actor', width: 12 }, { header: '可疑說明', key: 'flag', width: 50 },
+      ];
+      history.forEach((h) => {
+        const r = wsH.addRow({
+          t: new Date(h.created_at).toLocaleString('zh-TW', { hour12: false }), seat: h.seat, name: h.row_name, act: h.action,
+          oi: h.old_island, or: h.old_reason, ni: h.new_island, nr: h.new_reason,
+          dev: h.device_id ? '#' + h.device_id : '', actor: h.actor_name, flag: (h._flags || []).join('；'),
+        });
+        if (h._flags && h._flags.length) r.getCell('flag').font = { bold: true, color: { argb: 'FFC2334F' } };
+      });
+      styleHeaderRow(wsH.getRow(1), 1, 11);
+      wsH.eachRow((row, n) => { if (n > 1) row.alignment = { vertical: 'top', wrapText: true }; });
+      wsH.views = [{ state: 'frozen', ySplit: 1 }];
+    }
+
+    /* 工作表 4：議題資訊 */
+    const ws3 = wb.addWorksheet('議題');
+    ws3.columns = [{ width: 12 }, { width: 60 }];
+    ws3.addRow(['辯題', topicText()]);
+    ws3.addRow(['議題代號', TOPIC_ID]);
+    ws3.addRow(['班級', currentClass]);
+    ws3.addRow(['匯出時間', new Date().toLocaleString('zh-TW', { hour12: false })]);
+    ws3.getColumn(1).font = { bold: true };
 
     /* 下載 */
     const buf = await wb.xlsx.writeBuffer();
@@ -768,7 +916,7 @@ async function exportExcel() {
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     const a$ = document.createElement('a');
     a$.href = URL.createObjectURL(blob);
-    a$.download = `四角辯論_${currentClass}_${stamp}.xlsx`;
+    a$.download = `四角辯論_${safeName(topicText())}_${safeName(currentClass)}_${stamp}.xlsx`;
     document.body.appendChild(a$);
     a$.click();
     a$.remove();
@@ -776,19 +924,19 @@ async function exportExcel() {
     toast('📄 Excel 已匯出');
   } catch (e) {
     console.error(e);
-    toast('匯出失敗：' + (e.message || e));
+    toast('匯出失敗：' + explainErr(e), 4200);
   } finally {
     btn.disabled = false;
     btn.textContent = oldText;
   }
 }
 
-/* ---------- 清除本班資料 ---------- */
+/* ---------- 清除本班資料（只清本議題） ---------- */
 function openClearModal() {
   if (!currentClass) return;
   $('clearClassName').textContent = currentClass;
   $('clearArgN').textContent = seenArgIds.size;
-  $('clearVoteN').textContent = voteCounts['贊成'] + voteCounts['反對'];
+  $('clearVoteN').textContent = voteCounts[AGREE] + voteCounts[DISAGREE];
   $('clearModal').classList.remove('hidden');
 }
 function closeClearModal() { $('clearModal').classList.add('hidden'); }
@@ -801,30 +949,27 @@ async function clearClass() {
   btn.textContent = '清除中…';
 
   try {
-    const r1 = await db.from('arguments').delete().eq('class_name', cls);
+    const r1 = await db.from('arguments').delete().eq('topic', TOPIC_ID).eq('class_name', cls);
     if (r1.error) throw r1.error;
-    const r2 = await db.from('votes').delete().eq('class_name', cls);
+    const r2 = await db.from('votes').delete().eq('topic', TOPIC_ID).eq('class_name', cls);
     if (r2.error) throw r2.error;
 
     // 沒有 delete 權限時 Supabase 不會報錯，只是刪不掉，所以要再數一次確認
     const [ca, cv] = await Promise.all([
-      db.from('arguments').select('id', { count: 'exact', head: true }).eq('class_name', cls),
-      db.from('votes').select('id', { count: 'exact', head: true }).eq('class_name', cls),
+      db.from('arguments').select('id', { count: 'exact', head: true }).eq('topic', TOPIC_ID).eq('class_name', cls),
+      db.from('votes').select('id', { count: 'exact', head: true }).eq('topic', TOPIC_ID).eq('class_name', cls),
     ]);
     if ((ca.count || 0) > 0 || (cv.count || 0) > 0) {
-      throw new Error('資料沒有被刪除，請先在 Supabase 執行 schema_update.sql（開放刪除權限）');
+      throw new Error('資料沒有被刪除，請先在 Supabase 執行 schema.sql（開放刪除權限）');
     }
 
     // 關閉終極投票；這個更新也會即時通知學生端，讓他們解除「已送出」的鎖定
-    const r3 = await db.from('system_status').upsert(
-      { class_name: cls, voting_open: false, updated_at: new Date().toISOString() },
-      { onConflict: 'class_name' }
-    );
+    const r3 = await db.from('system_status').upsert(statusRow(cls, false), { onConflict: 'topic,class_name' });
     if (r3.error) throw r3.error;
 
     if (cls === currentClass) {
       resetIslands();
-      voteCounts = { '贊成': 0, '反對': 0 };
+      voteCounts = emptyCounts();
       votingOpen = false;
       renderVoteCounts();
       renderVotingUI();
@@ -833,7 +978,7 @@ async function clearClass() {
     toast('🧹 已清除「' + cls + '」的資料');
   } catch (e) {
     console.error(e);
-    toast('清除失敗：' + (e.message || e), 4200);
+    toast('清除失敗：' + explainErr(e), 4200);
   } finally {
     btn.disabled = false;
     btn.textContent = '確定清除';
@@ -841,17 +986,14 @@ async function clearClass() {
 }
 
 /* ---------- 初始化 ---------- */
-function fillClassList() {
-  const dl = $('classList');
-  const grades = ['一', '二', '三', '四', '五', '六'];
-  const nums = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-  const opts = [];
-  grades.forEach((g) => nums.forEach((n) => opts.push(`${g}年${n}班`)));
-  dl.innerHTML = opts.map((o) => `<option value="${o}"></option>`).join('');
-}
-
 function init() {
-  fillClassList();
+  document.title = topicText() + '｜教師大螢幕端';
+  renderTopicInto($('topicTitle'));
+  renderMascots();
+  $('agreeLabel').textContent = `${CFG.VOTE.agreeEmoji || ''} ${AGREE}`.trim();
+  $('disagreeLabel').textContent = `${CFG.VOTE.disagreeEmoji || ''} ${DISAGREE}`.trim();
+  $('classList').innerHTML = classOptionsHTML();
+
   buildIslands();
   renderVotingUI();
   renderVoteCounts();
@@ -864,20 +1006,15 @@ function init() {
   $('clearCancelBtn').addEventListener('click', closeClearModal);
   $('clearExportBtn').addEventListener('click', exportExcel);
   $('clearConfirmBtn').addEventListener('click', clearClass);
+  $('histBtn').addEventListener('click', openHistory);
+  $('histClose').addEventListener('click', closeHistory);
+  $('histBackdrop').addEventListener('click', closeHistory);
+  $('histOnlySus').addEventListener('change', renderHistory);
 
-  renderFloaters([
-    { icon: 'leopardcat',     pos: 'left:30%;top:11%',    size: 84, op: .95 },
-    { icon: 'cloudedleopard', pos: 'right:30%;top:11%',   size: 84, op: .95 },
-    { icon: 'plant',          pos: 'left:13%;top:36%',    size: 88, op: .95 },
-    { icon: 'ac',             pos: 'right:13%;top:38%',   size: 88, op: .95 },
-    { icon: 'wafer',          pos: 'left:12%;top:55%',    size: 80, op: .9 },
-    { icon: 'phone',          pos: 'right:12%;top:55%',   size: 80, op: .9 },
-    { icon: 'scooter',        pos: 'left:31%;bottom:22%', size: 84, op: .9 },
-    { icon: 'tree',           pos: 'right:31%;bottom:22%',size: 84, op: .9 },
-  ]);
+  renderFloaters((CFG.FLOATERS || {}).teacher);
 
   if (!CONFIGURED) {
-    $('configWarn').classList.remove('hidden');
+    showConfigProblems(PROBLEMS);
     return;
   }
   const saved = localStorage.getItem('debate_teacher_class');

@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>你贊成增建更多電廠嗎？｜學生端</title>
+  <title>四角辯論｜學生端</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- 議題設定（換議題改這個檔）與共用程式 -->
+  <script src="config.js"></script>
+  <script src="shared.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -79,6 +82,7 @@
       transition: box-shadow .6s ease, transform .35s ease, opacity .5s ease, filter .5s ease;
     }
     .s-island:active { transform: scale(.985); }
+    .hl { background: linear-gradient(transparent 62%, #FFD6A5 62%); padding: 0 .25rem; }
     .s-island.open { box-shadow: 0 12px 32px rgba(120, 90, 110, .22), 0 0 0 6px var(--accent-glow); }
     /* 已送出：其他三個島變淡，選擇的那個維持清楚 */
     .s-island.locked { opacity: .5; filter: saturate(.4); }
@@ -133,7 +137,7 @@
 <body class="min-h-screen">
 
   <div id="configWarn" class="hidden fixed top-0 inset-x-0 z-50 bg-amber-300 text-[#5B4B63] text-center font-bold py-2 px-3">
-    ⚠️ 尚未填寫 SUPABASE_URL / SUPABASE_KEY，請先編輯本檔案頂端的 JavaScript 變數。
+    ⚠️ 設定有問題，請編輯 config.js。
   </div>
 
   <div id="toast" class="hidden fixed top-6 left-1/2 z-50 px-6 py-3 rounded-full bg-white border-2 border-[#E6C7A6] text-lg font-bold shadow-xl max-w-[92vw] text-center"></div>
@@ -150,7 +154,7 @@
         <p id="cmIsland" class="text-xl font-black"></p>
         <p class="mt-3 text-[#5B4B63]/70">你的理由</p>
         <p id="cmReason" class="mt-1 rounded-2xl bg-[#FFF7EC] border-2 border-[#F3D9C4] px-4 py-3 text-lg break-words max-h-48 overflow-y-auto"></p>
-        <p class="mt-4 rounded-2xl bg-[#FFF1D6] border-2 border-[#F2B766] px-4 py-3 font-bold text-[#8A5A12]">
+        <p id="cmWarn" class="mt-4 rounded-2xl bg-[#FFF1D6] border-2 border-[#F2B766] px-4 py-3 font-bold text-[#8A5A12]">
           ⚠️ 每人只能送出一次，送出後不能修改。
         </p>
         <div class="mt-5 grid grid-cols-2 gap-3">
@@ -161,26 +165,34 @@
     </div>
   </div>
 
+  <!-- ================= 修改理由視窗 ================= -->
+  <div id="editModal" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 flex items-center justify-center px-5 bg-[#4A3B52]/45">
+      <div class="w-full max-w-md bg-white rounded-[2rem] border-2 border-[#E6C7A6] p-6 shadow-2xl animate-pop-in">
+        <h3 class="text-2xl font-black">✏️ 修改理由 <span id="edSlot" class="text-base text-[#5B4B63]/60"></span></h3>
+        <p class="mt-3 text-[#5B4B63]/70">立場（可以換）</p>
+        <div id="edIslands" class="mt-1 grid grid-cols-2 gap-2"></div>
+        <p class="mt-3 text-[#5B4B63]/70">理由</p>
+        <textarea id="edReason" rows="4"
+          class="mt-1 w-full resize-none rounded-3xl bg-[#FFF7EC] px-5 py-4 text-lg outline-none border-2 border-[#F3D9C4] focus:border-[#7DB7E8] transition"
+          style="color:#4A3F55"></textarea>
+        <p id="edCounter" class="text-right text-sm text-[#5B4B63]/50 tabular-nums"></p>
+        <p id="edWarn" class="hidden mt-2 rounded-2xl bg-[#FDE3E8] border-2 border-[#F4A3B6] px-4 py-2 font-bold text-[#A63D58]">⚠️ 這則理由不是在這台裝置送出的。若不是你本人的理由，請不要修改。</p>
+        <p class="mt-2 text-sm text-[#5B4B63]/60">📝 每次修改都會留下紀錄（時間、裝置、改了什麼），老師都看得到。</p>
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <button id="edCancel" type="button" class="rounded-full bg-[#F1ECF4] hover:bg-[#E6DDEC] active:scale-95 transition py-3.5 font-black text-lg">取消</button>
+          <button id="edSave" type="button" class="rounded-full bg-[#7DB7E8] text-[#3F3447] shadow-md shadow-sky-300/50 hover:brightness-105 active:scale-95 transition py-3.5 font-black text-lg disabled:opacity-50">儲存修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= 登入頁 ================= -->
   <section id="loginView" class="relative z-10 min-h-screen flex items-center justify-center px-5">
     <div class="w-full max-w-md animate-pop-in">
       <div class="text-center mb-7 flex flex-col items-center">
-        <svg viewBox="0 0 140 160" class="w-24 h-28 animate-bob drop-shadow-lg" aria-hidden="true">
-          <g stroke="#F5C04A" stroke-width="5" stroke-linecap="round">
-            <path d="M70 6v12"/><path d="M22 28l9 8"/><path d="M118 28l-9 8"/><path d="M8 70h12"/><path d="M132 70h-12"/>
-          </g>
-          <circle cx="70" cy="74" r="44" fill="#FFE08A" stroke="#F5C04A" stroke-width="4"/>
-          <rect x="50" y="114" width="40" height="26" rx="8" fill="#E3DBEC" stroke="#B9AECB" stroke-width="3"/>
-          <path d="M55 124h30M55 132h30" stroke="#B9AECB" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="54" cy="70" r="5.5" fill="#4A3F55"/><circle cx="86" cy="70" r="5.5" fill="#4A3F55"/>
-          <circle cx="55.8" cy="68" r="1.8" fill="#fff"/><circle cx="87.8" cy="68" r="1.8" fill="#fff"/>
-          <ellipse cx="44" cy="84" rx="7" ry="4.5" fill="#F8A5B8" opacity=".85"/>
-          <ellipse cx="96" cy="84" rx="7" ry="4.5" fill="#F8A5B8" opacity=".85"/>
-          <path d="M60 84q10 11 20 0" stroke="#4A3F55" stroke-width="4" fill="none" stroke-linecap="round"/>
-        </svg>
-        <h1 class="mt-3 text-4xl font-black leading-snug">
-          你贊成增建更多<span class="bg-[linear-gradient(transparent_62%,#FFD6A5_62%)] px-1">電廠</span>嗎？
-        </h1>
+        <div data-mascot="96" class="w-24 h-28 animate-bob drop-shadow-lg" aria-hidden="true"></div>
+        <h1 class="topicTitle mt-3 text-4xl font-black leading-snug"></h1>
         <p class="mt-3 text-[#5B4B63]/75">請輸入你的資料進入課堂 ✏️</p>
       </div>
 
@@ -224,27 +236,17 @@
 
       <!-- 辯題 -->
       <div class="mt-5 flex items-center gap-4 bg-white border-2 border-[#E6C7A6] rounded-[2rem] px-5 py-4 shadow-lg shadow-orange-300/40">
-        <svg viewBox="0 0 140 160" class="w-14 h-16 shrink-0 animate-bob" aria-hidden="true">
-          <g stroke="#F5C04A" stroke-width="6" stroke-linecap="round">
-            <path d="M70 6v12"/><path d="M22 28l9 8"/><path d="M118 28l-9 8"/>
-          </g>
-          <circle cx="70" cy="74" r="44" fill="#FFE08A" stroke="#F5C04A" stroke-width="4"/>
-          <rect x="50" y="114" width="40" height="26" rx="8" fill="#E3DBEC" stroke="#B9AECB" stroke-width="3"/>
-          <circle cx="54" cy="70" r="6" fill="#4A3F55"/><circle cx="86" cy="70" r="6" fill="#4A3F55"/>
-          <ellipse cx="44" cy="84" rx="7" ry="4.5" fill="#F8A5B8" opacity=".85"/>
-          <ellipse cx="96" cy="84" rx="7" ry="4.5" fill="#F8A5B8" opacity=".85"/>
-          <path d="M60 84q10 11 20 0" stroke="#4A3F55" stroke-width="4" fill="none" stroke-linecap="round"/>
-        </svg>
+        <div data-mascot="52" class="w-14 h-16 shrink-0 animate-bob" aria-hidden="true"></div>
         <div>
           <p class="text-sm text-[#5B4B63]/60">今天的辯題</p>
-          <h2 class="text-2xl font-black leading-snug">你贊成增建更多電廠嗎？</h2>
+          <h2 class="topicTitle text-2xl font-black leading-snug"></h2>
         </div>
       </div>
 
       <!-- 規則提醒：先想清楚再寫（送出前顯示） -->
       <div id="ruleBanner" class="mt-4 rounded-[1.75rem] border-2 border-[#F2B766] bg-[#FFF1D6] px-5 py-4 shadow-md shadow-orange-300/30">
         <p class="font-black text-lg text-[#8A5A12]">📌 先想一想，再動筆！</p>
-        <p class="mt-1 text-[#6B4A12] leading-relaxed">
+        <p id="ruleText" class="mt-1 text-[#6B4A12] leading-relaxed">
           每個人<b>只能送出一次</b>理由，送出後<b>不能修改</b>。寫之前先問自己：
         </p>
         <ol class="mt-1 text-[#6B4A12] leading-relaxed list-decimal list-inside">
@@ -254,12 +256,11 @@
         </ol>
       </div>
 
-      <!-- 已送出：顯示我的理由 -->
+      <!-- 已送出：顯示我的理由（可能有多則） -->
       <div id="mineCard" class="hidden mt-4 rounded-[1.75rem] border-2 border-[#7CCBA2] bg-[#E3F6EC] px-5 py-4 shadow-md shadow-emerald-300/30 animate-pop-in">
-        <p class="font-black text-lg text-[#2F8F63]">✅ 你的理由已送出</p>
-        <p class="mt-1">立場：<b id="mineIsland"></b></p>
-        <p id="mineReason" class="mt-2 bg-white rounded-2xl px-4 py-3 text-lg break-words"></p>
-        <p class="mt-2 text-sm text-[#5B4B63]/70">每人只能送出一次，接下來請聽老師的指示，等待終極投票。</p>
+        <p id="mineTitle" class="font-black text-lg text-[#2F8F63]">✅ 你的理由已送出</p>
+        <div id="mineList" class="mt-2 space-y-3"></div>
+        <p id="mineNote" class="mt-2 text-sm text-[#5B4B63]/70">每人只能送出一次，接下來請聽老師的指示，等待終極投票。</p>
       </div>
 
       <h3 id="pickHint" class="mt-5 mb-3 text-center text-[#4A3B52]/80 text-lg">選擇你的立場，說出你的理由 👇</h3>
@@ -283,7 +284,7 @@
 
       <!-- 已開放：贊成 / 反對 -->
       <div class="vlayer layer-open flex-col gap-3 px-5">
-        <p class="text-[#5B4B63] font-bold text-lg">🗳️ 終極投票：你贊成嗎？</p>
+        <p id="voteQuestion" class="text-[#5B4B63] font-bold text-lg"></p>
         <div class="grid grid-cols-2 gap-4 w-full">
           <button id="voteAgree" type="button" disabled
                   class="rounded-full bg-[#8FD6B1] text-[#3F3447] font-black text-2xl py-4 shadow-md shadow-emerald-300/50 active:scale-95 hover:brightness-105 transition disabled:opacity-50">
@@ -305,147 +306,43 @@
 
 <script>
 /* =====================================================================
- * 設定區：請填入你的 Supabase 專案資訊
+ * 學生端｜所有議題內容都在 config.js，這裡一般不需要修改
  * ===================================================================== */
-const SUPABASE_URL = 'https://qtabbosbrdoblhecssrd.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_xBePEbyZJ7gGhbONOuAizg_mWMH2X-t';
+const CFG = window.DEBATE_CONFIG;
+const PROBLEMS = validateConfig(CFG);
+const CONFIGURED = PROBLEMS.length === 0;
+const db = CONFIGURED ? supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY) : null;
 
-/* 理由最少要寫幾個字（鼓勵學生想完整再送出；不想限制可改成 1） */
-const MIN_REASON = 20;
+const TOPIC_ID = CFG.TOPIC_ID;
+const AGREE = CFG.VOTE.agree;
+const DISAGREE = CFG.VOTE.disagree;
+const MIN_REASON = Math.max(1, CFG.MIN_REASON || 1);
+const MAX_REASON = Math.max(MIN_REASON, CFG.MAX_REASON || 120);
+const ISLANDS = CFG.ISLANDS.slice(0, 4);
+const MULTI = !!CFG.ALLOW_MULTIPLE;   // 可以送出多則理由
+const EDIT  = !!CFG.ALLOW_EDIT;       // 可以修改已送出的理由
 
-/* ===================================================================== */
-const CONFIGURED = !SUPABASE_URL.includes('請替換') && !SUPABASE_KEY.includes('請替換');
-const db = CONFIGURED ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+/* 裝置代號：每台平板／瀏覽器第一次開啟時隨機產生，換人登入也不會變；老師端操作紀錄用它辨認是哪一台裝置 */
+const DEVICE = (() => {
+  try {
+    let d = localStorage.getItem('debate_device');
+    if (!d) {
+      d = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      localStorage.setItem('debate_device', d);
+    }
+    return d;
+  } catch (_) { return 'NOSTORE'; }
+})();
 
 const $ = (id) => document.getElementById(id);
-
-/* ---------- 可愛小圖樣（手繪 SVG）：發電廠、冷氣機、晶圓、手機、電動機車、樹木、石虎、雲豹 ---------- */
-const ICON_ATTR = 'viewBox="0 0 64 64" style="width:100%;height:100%;overflow:visible" fill="none" stroke="#6B5A73" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
-const ICONS = {
-  /* 發電廠：兩座冷卻水塔 + 白煙 */
-  plant: `<svg ${ICON_ATTR}>
-    <circle cx="22" cy="12" r="5" fill="#fff"/><circle cx="29" cy="7" r="4" fill="#fff"/><circle cx="44" cy="17" r="4.5" fill="#fff"/>
-    <path d="M12 56Q17 40 14 22H32Q29 40 34 56Z" fill="#EDE7F3"/>
-    <path d="M36 56Q40 44 38 30H52Q50 44 54 56Z" fill="#F7D9BD"/>
-    <path d="M6 56H60"/>
-    <circle cx="19.5" cy="38" r="1.7" fill="#4A3F55" stroke="none"/><circle cx="27" cy="38" r="1.7" fill="#4A3F55" stroke="none"/>
-    <path d="M21 43q2.5 3 5 0" stroke-width="2"/>
-    <ellipse cx="16.5" cy="42" rx="2.4" ry="1.6" fill="#F8B4C4" stroke="none"/><ellipse cx="30" cy="42" rx="2.4" ry="1.6" fill="#F8B4C4" stroke="none"/>
-  </svg>`,
-
-  /* 冷氣機：掛壁式 + 涼風 */
-  ac: `<svg ${ICON_ATTR}>
-    <rect x="6" y="12" width="52" height="26" rx="9" fill="#fff"/>
-    <path d="M13 32H51" stroke-width="2"/>
-    <circle cx="23" cy="21" r="1.9" fill="#4A3F55" stroke="none"/><circle cx="41" cy="21" r="1.9" fill="#4A3F55" stroke="none"/>
-    <path d="M29 23.5q3 3 6 0" stroke-width="2"/>
-    <ellipse cx="16" cy="25" rx="3" ry="2" fill="#F8B4C4" stroke="none"/><ellipse cx="48" cy="25" rx="3" ry="2" fill="#F8B4C4" stroke="none"/>
-    <path d="M18 43q-4 5 0 11" stroke="#7DB7E8"/><path d="M32 43q-4 5 0 11" stroke="#7DB7E8"/><path d="M46 43q-4 5 0 11" stroke="#7DB7E8"/>
-  </svg>`,
-
-  /* 晶圓：圓盤 + 方格晶粒 + 反光 */
-  wafer: `<svg ${ICON_ATTR}>
-    <defs>
-      <linearGradient id="wfg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D9C9F2"/><stop offset=".5" stop-color="#BFE0F5"/><stop offset="1" stop-color="#C9F0DA"/></linearGradient>
-      <clipPath id="wfc"><circle cx="32" cy="32" r="25"/></clipPath>
-    </defs>
-    <circle cx="32" cy="32" r="25" fill="url(#wfg)"/>
-    <g clip-path="url(#wfc)" stroke="#8FA6C9" stroke-width="1.2">
-      <path d="M13 6V58M19 6V58M25 6V58M31 6V58M37 6V58M43 6V58M49 6V58"/>
-      <path d="M6 13H58M6 19H58M6 25H58M6 31H58M6 37H58M6 43H58M6 49H58"/>
-    </g>
-    <circle cx="32" cy="32" r="25"/>
-    <path d="M16 22Q20 14 29 11" stroke="#fff" stroke-width="3.2"/>
-    <path d="M27 57h10" stroke-width="2"/>
-  </svg>`,
-
-  /* 手機：笑臉螢幕 */
-  phone: `<svg ${ICON_ATTR}>
-    <rect x="18" y="5" width="28" height="54" rx="8" fill="#fff"/>
-    <rect x="22" y="12" width="20" height="38" rx="3" fill="#BFE1F7" stroke-width="1.6"/>
-    <path d="M28 8.5H36" stroke-width="2"/>
-    <circle cx="28" cy="28" r="1.8" fill="#4A3F55" stroke="none"/><circle cx="36" cy="28" r="1.8" fill="#4A3F55" stroke="none"/>
-    <path d="M29 33q3 3 6 0" stroke-width="1.8"/>
-    <ellipse cx="25.5" cy="32" rx="2" ry="1.4" fill="#F8B4C4" stroke="none"/><ellipse cx="38.5" cy="32" rx="2" ry="1.4" fill="#F8B4C4" stroke="none"/>
-    <circle cx="32" cy="54.5" r="1.6" fill="#6B5A73" stroke="none"/>
-  </svg>`,
-
-  /* 電動機車：薄荷綠車身 + 閃電 */
-  scooter: `<svg ${ICON_ATTR}>
-    <path d="M44 38L47 17H55" />
-    <circle cx="53" cy="22" r="2.2" fill="#FFD86B" stroke-width="1.6"/>
-    <path d="M16 44Q15 33 25 33H38Q44 33 46 40L48 44Z" fill="#8FD6B1"/>
-    <path d="M19 31H33" stroke="#4A3F55" stroke-width="4"/>
-    <circle cx="14" cy="47" r="8" fill="#4A3F55"/><circle cx="14" cy="47" r="3" fill="#E6DDEC" stroke="none"/>
-    <circle cx="50" cy="47" r="8" fill="#4A3F55"/><circle cx="50" cy="47" r="3" fill="#E6DDEC" stroke="none"/>
-    <path d="M33 34L27 41H32L30 47L37 39H32Z" fill="#FFD86B" stroke-width="1.8"/>
-  </svg>`,
-
-  /* 樹木：圓圓的樹冠 + 笑臉 */
-  tree: `<svg ${ICON_ATTR}>
-    <rect x="28" y="40" width="8" height="18" rx="3" fill="#D2A77C"/>
-    <circle cx="32" cy="21" r="15" fill="#9ADBB5"/>
-    <circle cx="19" cy="34" r="11" fill="#9ADBB5"/>
-    <circle cx="45" cy="34" r="11" fill="#9ADBB5"/>
-    <circle cx="32" cy="33" r="14" fill="#9ADBB5" stroke="none"/>
-    <circle cx="27" cy="30" r="1.8" fill="#4A3F55" stroke="none"/><circle cx="37" cy="30" r="1.8" fill="#4A3F55" stroke="none"/>
-    <path d="M29 35q3 3 6 0" stroke-width="2"/>
-    <ellipse cx="23.5" cy="34" rx="2.5" ry="1.7" fill="#F8B4C4" stroke="none"/><ellipse cx="40.5" cy="34" rx="2.5" ry="1.7" fill="#F8B4C4" stroke="none"/>
-    <path d="M18 58H46"/>
-  </svg>`,
-
-  /* 石虎：圓耳、額頭兩道深色縱紋、斑點 */
-  leopardcat: `<svg ${ICON_ATTR}>
-    <circle cx="15" cy="17" r="8" fill="#D9A66C"/><circle cx="49" cy="17" r="8" fill="#D9A66C"/>
-    <circle cx="15" cy="18" r="4" fill="#F8D3C0" stroke="none"/><circle cx="49" cy="18" r="4" fill="#F8D3C0" stroke="none"/>
-    <ellipse cx="32" cy="37" rx="23" ry="19" fill="#D9A66C"/>
-    <path d="M26 20Q27 26 25 31" stroke="#5A3E2B" stroke-width="3"/><path d="M38 20Q37 26 39 31" stroke="#5A3E2B" stroke-width="3"/>
-    <path d="M21 32Q24 28 26.500 29" stroke="#FFF4E6" stroke-width="2"/><path d="M43 32Q40 28 37.500 29" stroke="#FFF4E6" stroke-width="2"/>
-    <g fill="#7A4E2D" stroke="none"><circle cx="13" cy="36" r="1.8"/><circle cx="51" cy="36" r="1.8"/><circle cx="17" cy="45" r="1.8"/><circle cx="47" cy="45" r="1.8"/><circle cx="32" cy="22" r="1.5"/></g>
-    <circle cx="24" cy="36" r="3.2" fill="#3F3447" stroke="none"/><circle cx="40" cy="36" r="3.2" fill="#3F3447" stroke="none"/>
-    <circle cx="25" cy="35" r="1" fill="#fff" stroke="none"/><circle cx="41" cy="35" r="1" fill="#fff" stroke="none"/>
-    <ellipse cx="32" cy="46" rx="9" ry="7" fill="#FFF4E6" stroke="none"/>
-    <path d="M30 42H34L32 45Z" fill="#E88FA5" stroke-width="1.4"/>
-    <path d="M32 45V47M32 47q-3 3-6 0M32 47q3 3 6 0" stroke-width="1.8"/>
-  </svg>`,
-
-  /* 雲豹：雲朵狀斑塊、額頭短紋 */
-  cloudedleopard: `<svg ${ICON_ATTR}>
-    <circle cx="16" cy="18" r="7" fill="#D9C79E"/><circle cx="48" cy="18" r="7" fill="#D9C79E"/>
-    <circle cx="16" cy="19" r="3.500" fill="#8B7A5E" stroke="none"/><circle cx="48" cy="19" r="3.500" fill="#8B7A5E" stroke="none"/>
-    <ellipse cx="32" cy="37" rx="23" ry="18" fill="#D9C79E"/>
-    <g transform="translate(8 8) scale(.75)"><path d="M7 38a4 4 0 0 1 3-6a5 5 0 0 1 9-1a4 4 0 0 1 3 6q-7 3-15 1z" fill="#B59F76" stroke="#5A4A3A" stroke-width="1.8"/></g>
-    <g transform="translate(64 0) scale(-1 1)"><g transform="translate(8 8) scale(.75)"><path d="M7 38a4 4 0 0 1 3-6a5 5 0 0 1 9-1a4 4 0 0 1 3 6q-7 3-15 1z" fill="#B59F76" stroke="#5A4A3A" stroke-width="1.8"/></g></g>
-    <path d="M28 21V27M36 21V27" stroke="#5A4A3A" stroke-width="2.4"/>
-    <circle cx="27" cy="37" r="3.200" fill="#3F3447" stroke="none"/><circle cx="37" cy="37" r="3.200" fill="#3F3447" stroke="none"/>
-    <circle cx="28" cy="36" r="1" fill="#fff" stroke="none"/><circle cx="38" cy="36" r="1" fill="#fff" stroke="none"/>
-    <ellipse cx="32" cy="46.500" rx="8" ry="5.500" fill="#F4EBD5" stroke="none"/>
-    <path d="M30 42.500H34L32 45Z" fill="#D88AA0" stroke-width="1.4"/>
-    <path d="M32 45V47M32 47q-3 3-6 0M32 47q3 3 6 0" stroke-width="1.8"/>
-  </svg>`,
-};
-
-/* 在 #floatHost 放上會輕輕飄浮的小圖樣。list: [{ icon, pos, size, op }] */
-function renderFloaters(list) {
-  const host = document.getElementById('floatHost');
-  if (!host) return;
-  host.innerHTML = list.map((f, i) =>
-    `<div class="absolute animate-float" style="${f.pos};width:${f.size}px;height:${f.size}px;opacity:${f.op};animation-delay:-${(i * 0.9).toFixed(1)}s;filter:drop-shadow(0 4px 4px rgba(90,60,70,.2))">${ICONS[f.icon]}</div>`
-  ).join('');
-}
-
-const ISLANDS = [
-  { key: '非常贊成',   emoji: '🥰', accent: '#7CCBA2', ink: '#2F8F63', hint: '我非常同意，因為……' },
-  { key: '大部分贊成', emoji: '🙂', accent: '#7DB7E8', ink: '#2E78B5', hint: '我大致同意，不過……' },
-  { key: '大部分反對', emoji: '🤔', accent: '#F5A25D', ink: '#B8620F', hint: '我大致反對，因為……' },
-  { key: '非常反對',   emoji: '😤', accent: '#EF8FA6', ink: '#C2506B', hint: '我強烈反對，因為……' },
-];
 
 /* ---------- 狀態 ---------- */
 let me = null;              // { cls, seat, name }
 let votingOpen = false;
-let myVote = null;          // '贊成' | '反對' | null
-let mySub = null;           // { island, reason } | null：我已送出的理由
+let myVote = null;          // AGREE | DISAGREE | null
+let mySubs = [];            // 我已送出的理由 [{ id, slot, island, reason, updated_at }]
+let editing = null;         // 正在修改的那一則
+let editIsland = null;      // 修改視窗中選的立場
 let pending = null;         // 等待確認送出的內容
 let statusChannel = null;
 let pollTimer = null;
@@ -471,14 +368,6 @@ function setConn(state) {
 }
 
 /* ---------- 登入 ---------- */
-function fillClassList() {
-  const grades = ['一', '二', '三', '四', '五', '六'];
-  const nums = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-  const opts = [];
-  grades.forEach((g) => nums.forEach((n) => opts.push(`${g}年${n}班`)));
-  $('classList').innerHTML = opts.map((o) => `<option value="${o}"></option>`).join('');
-}
-
 $('loginForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const cls = $('inClass').value.trim();
@@ -495,8 +384,9 @@ $('logoutBtn').addEventListener('click', () => {
   statusChannel = null;
   clearInterval(pollTimer);
   localStorage.removeItem('debate_student');
-  me = null; myVote = null; mySub = null; votingOpen = false;
+  me = null; myVote = null; mySubs = []; votingOpen = false;
   closeConfirm();
+  closeEdit();
   $('mainView').classList.add('hidden');
   $('voteDock').classList.add('hidden');
   $('loginView').classList.remove('hidden');
@@ -517,24 +407,24 @@ function buildIslands() {
 
     el.innerHTML = `
       <button type="button" class="head w-full h-16 flex items-center gap-4 px-5 text-left">
-        <span class="text-3xl leading-none">${isl.emoji}</span>
-        <span class="font-black text-2xl" style="color:${isl.ink}">${isl.key}</span>
+        <span class="text-3xl leading-none">${esc(isl.emoji)}</span>
+        <span class="font-black text-2xl" style="color:${esc(isl.ink)}">${esc(isl.key)}</span>
         <span class="tick hidden ml-1 text-2xl">✅</span>
         <svg class="chev ml-auto w-6 h-6 text-[#5B4B63]/50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="s-body">
         <div class="s-inner">
           <div class="px-5 pb-5 pt-1">
-            <p class="mb-2 text-sm font-bold" style="color:${isl.ink}">💭 想清楚了嗎？理由至少 ${MIN_REASON} 個字，每人只能送出一次，送出後不能修改喔！</p>
-            <textarea rows="3" maxlength="120" placeholder="${isl.hint}"
+            <p class="mb-2 text-sm font-bold" style="color:${esc(isl.ink)}">💭 想清楚了嗎？${MIN_REASON > 1 ? `理由至少 ${MIN_REASON} 個字，` : ''}${ruleShort()}</p>
+            <textarea rows="3" maxlength="${MAX_REASON}" placeholder="${esc(isl.hint || '')}"
               class="w-full resize-none rounded-3xl bg-[#FFF7EC] px-5 py-4 text-lg outline-none border-2 transition placeholder-[#5B4B63]/30"
-              style="border-color:${isl.accent}88; color:#4A3F55"></textarea>
+              style="border-color:${esc(isl.accent)}88; color:#4A3F55"></textarea>
             <div class="mt-3 flex items-center justify-between">
-              <span class="counter text-[#5B4B63]/50 text-sm tabular-nums">0 / 120</span>
+              <span class="counter text-[#5B4B63]/50 text-sm tabular-nums">0 / ${MAX_REASON}</span>
               <div class="flex gap-2">
                 <button type="button" class="cancel rounded-full bg-[#F1ECF4] hover:bg-[#E6DDEC] active:scale-95 transition px-5 py-2.5 font-bold">取消</button>
                 <button type="button" class="send rounded-full px-7 py-2.5 font-black text-[#3F3447] shadow-md active:scale-95 hover:brightness-105 transition disabled:opacity-50"
-                        style="background:${isl.accent}">檢查並送出</button>
+                        style="background:${esc(isl.accent)}">檢查並送出</button>
               </div>
             </div>
           </div>
@@ -543,7 +433,7 @@ function buildIslands() {
 
     const ta = el.querySelector('textarea');
     const counter = el.querySelector('.counter');
-    ta.addEventListener('input', () => { counter.textContent = `${ta.value.length} / 120`; });
+    ta.addEventListener('input', () => { counter.textContent = `${ta.value.length} / ${MAX_REASON}`; });
 
     el.querySelector('.head').addEventListener('click', () => toggleIsland(el));
     el.querySelector('.cancel').addEventListener('click', () => el.classList.remove('open'));
@@ -553,8 +443,24 @@ function buildIslands() {
   });
 }
 
+/* 規則文字（依 config.js 的 ALLOW_MULTIPLE / ALLOW_EDIT 自動切換） */
+function ruleShort() {
+  if (MULTI && EDIT) return '可以送出很多則，送出後也可以修改！';
+  if (MULTI)         return '可以送出很多則，但送出後不能修改喔！';
+  if (EDIT)          return '每人只能送出一則，送出後還可以修改。';
+  return '每人只能送出一次，送出後不能修改喔！';
+}
+function ruleLong() {
+  if (MULTI && EDIT) return '你可以送出<b>很多則</b>理由，送出後也<b>可以修改</b>。寫之前先問自己：';
+  if (MULTI)         return '你可以送出<b>很多則</b>理由，但送出後<b>不能修改</b>。寫之前先問自己：';
+  if (EDIT)          return '每個人<b>只能送出一則</b>理由，送出後<b>還可以修改</b>。寫之前先問自己：';
+  return '每個人<b>只能送出一次</b>理由，送出後<b>不能修改</b>。寫之前先問自己：';
+}
+const isLocked = () => !MULTI && mySubs.length > 0;
+const LOCK_MSG = () => EDIT ? '你已經送出過理由囉，可以在上方「修改」' : '你已經送出過理由囉，每人只能送出一次';
+
 function toggleIsland(el) {
-  if (mySub) { toast('你已經送出過理由囉，每人只能送出一次'); return; }
+  if (isLocked()) { toast(LOCK_MSG()); return; }
   const willOpen = !el.classList.contains('open');
   document.querySelectorAll('.s-island').forEach((x) => x.classList.remove('open'));
   if (willOpen) {
@@ -564,30 +470,68 @@ function toggleIsland(el) {
   }
 }
 
-/* 依照 mySub 更新畫面：已送出就鎖定四個島、顯示我的理由 */
+/* 依照 mySubs 更新畫面：顯示我送出的理由；只能送一則時鎖定四個島 */
 function renderMine() {
-  const locked = !!mySub;
-  $('mineCard').classList.toggle('hidden', !locked);
+  const has = mySubs.length > 0;
+  const locked = isLocked();
+  $('mineCard').classList.toggle('hidden', !has);
   $('ruleBanner').classList.toggle('hidden', locked);
   $('pickHint').classList.toggle('hidden', locked);
+  $('pickHint').textContent = has ? '還想補充嗎？再選一個立場，寫下新的理由 👇' : '選擇你的立場，說出你的理由 👇';
 
-  if (locked) {
-    const isl = ISLANDS.find((i) => i.key === mySub.island);
-    $('mineIsland').textContent = (isl ? isl.emoji + ' ' : '') + mySub.island;
-    $('mineReason').textContent = mySub.reason;
-  }
+  $('mineTitle').textContent = mySubs.length > 1 ? `✅ 你已經送出 ${mySubs.length} 則理由` : '✅ 你的理由已送出';
+  $('mineNote').textContent = MULTI
+    ? (EDIT ? '想到新的理由可以繼續送出；寫錯了可以按「修改」。' : '想到新的理由可以繼續送出（送出後不能修改）。')
+    : (EDIT ? '每人只有一則，寫錯了可以按「修改」。接下來請聽老師的指示，等待終極投票。'
+            : '每人只能送出一次，接下來請聽老師的指示，等待終極投票。');
 
+  const list = $('mineList');
+  list.innerHTML = '';
+  mySubs.forEach((sub, i) => {
+    const isl = ISLANDS.find((x) => x.key === sub.island);
+    const box = document.createElement('div');
+    box.className = 'bg-white rounded-2xl px-4 py-3';
+    box.style.border = `2px solid ${isl ? isl.accent : '#E6DDEC'}`;
+    const head = document.createElement('div');
+    head.className = 'flex items-center gap-2 text-sm';
+    const lab = document.createElement('span');
+    lab.className = 'font-black';
+    if (isl) lab.style.color = isl.ink;
+    lab.textContent = `${MULTI ? `第 ${i + 1} 則・` : ''}${isl ? isl.emoji + ' ' : ''}${sub.island}`;
+    head.append(lab);
+    if (sub.updated_at) {
+      const t = document.createElement('span');
+      t.className = 'text-[#5B4B63]/50';
+      t.textContent = '（已修改）';
+      head.append(t);
+    }
+    if (EDIT) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ml-auto rounded-full bg-[#E8F2FB] border-2 border-[#7DB7E8] px-3 py-1 font-bold text-[#2E78B5] active:scale-95 transition';
+      btn.textContent = '✏️ 修改';
+      btn.addEventListener('click', () => openEdit(sub));
+      head.append(btn);
+    }
+    const p = document.createElement('p');
+    p.className = 'mt-1 text-lg break-words';
+    p.textContent = sub.reason;
+    box.append(head, p);
+    list.append(box);
+  });
+
+  const last = mySubs[mySubs.length - 1];
   document.querySelectorAll('.s-island').forEach((el) => {
     if (locked) el.classList.remove('open');
     el.classList.toggle('locked', locked);
-    el.classList.toggle('chosen', locked && el.dataset.key === mySub.island);
-    el.querySelector('.tick').classList.toggle('hidden', !(locked && el.dataset.key === mySub.island));
+    el.classList.toggle('chosen', locked && el.dataset.key === last.island);
+    el.querySelector('.tick').classList.toggle('hidden', !mySubs.some((x) => x.island === el.dataset.key));
   });
 }
 
-/* ---------- 送出理由（先確認，再寫入；每人只能一次） ---------- */
+/* ---------- 送出理由（先確認，再寫入） ---------- */
 function askConfirm(isl, el) {
-  if (mySub) { toast('你已經送出過理由囉，每人只能送出一次'); return; }
+  if (isLocked()) { toast(LOCK_MSG()); return; }
   const ta = el.querySelector('textarea');
   const reason = ta.value.trim();
   if (!reason) { toast('請先輸入理由'); ta.focus(); return; }
@@ -596,7 +540,7 @@ function askConfirm(isl, el) {
     ta.focus();
     return;
   }
-  if (!db) { toast('尚未設定 Supabase'); return; }
+  if (!db) { toast('設定有問題，請老師檢查 config.js'); return; }
 
   pending = { isl, el, reason };
   $('cmIsland').textContent = `${isl.emoji} ${isl.key}`;
@@ -618,13 +562,17 @@ async function doSubmit() {
   okBtn.disabled = true;
   okBtn.textContent = '送出中…';
 
-  const { error } = await db.from('arguments').insert({
-    class_name: me.cls,
-    seat: me.seat,
-    name: me.name,
-    island: isl.key,
-    reason,
-  });
+  // 只能一則：永遠寫第 1 則（資料庫會擋重複）；可以多則：寫下一個編號，撞號就重抓再試
+  let error = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const slot = MULTI ? mySubs.reduce((m, x) => Math.max(m, x.slot || 1), 0) + 1 : 1;
+    ({ error } = await db.from('arguments').insert({
+      topic: TOPIC_ID, class_name: me.cls, seat: me.seat, name: me.name,
+      island: isl.key, reason, slot, device_id: DEVICE, actor_name: me.name,
+    }));
+    if (!(error && error.code === '23505' && MULTI)) break;
+    await syncMine();
+  }
 
   sending = false;
   okBtn.disabled = false;
@@ -634,20 +582,95 @@ async function doSubmit() {
   if (error) {
     if (error.code === '23505') {          // 唯一鍵衝突：這個座號已經送過了
       await syncMine();
-      toast('你已經送出過理由了，每人只能送一次', 3200);
+      toast(LOCK_MSG(), 3200);
       return;
     }
-    toast('送出失敗：' + error.message, 3600);
+    toast('送出失敗：' + explainErr(error), 4200);
     return;
   }
 
-  mySub = { island: isl.key, reason };
   el.querySelector('textarea').value = '';
-  el.querySelector('.counter').textContent = '0 / 120';
-  renderMine();
+  el.querySelector('.counter').textContent = `0 / ${MAX_REASON}`;
+  el.classList.remove('open');
+  await syncMine();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   toast(`✅ 已送出到「${isl.key}」`);
 }
+
+/* ---------- 修改理由 ---------- */
+function openEdit(sub) {
+  if (!EDIT || !db) return;
+  editing = sub;
+  editIsland = sub.island;
+  $('edSlot').textContent = MULTI ? `（第 ${mySubs.indexOf(sub) + 1} 則）` : '';
+  $('edReason').maxLength = MAX_REASON;
+  $('edReason').value = sub.reason;
+  $('edWarn').classList.toggle('hidden', !(sub.device_id && sub.device_id !== DEVICE));
+  renderEditIslands();
+  updateEdCounter();
+  $('editModal').classList.remove('hidden');
+  setTimeout(() => $('edReason').focus(), 300);
+}
+
+function renderEditIslands() {
+  const host = $('edIslands');
+  host.innerHTML = '';
+  ISLANDS.forEach((isl) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const on = isl.key === editIsland;
+    b.className = 'rounded-full px-3 py-2 font-bold border-2 active:scale-95 transition';
+    b.style.borderColor = isl.accent;
+    b.style.background = on ? isl.accent : '#fff';
+    b.style.color = on ? '#3F3447' : isl.ink;
+    b.textContent = `${on ? '✓ ' : ''}${isl.emoji} ${isl.key}`;
+    b.addEventListener('click', () => { editIsland = isl.key; renderEditIslands(); });
+    host.append(b);
+  });
+}
+
+function updateEdCounter() { $('edCounter').textContent = `${$('edReason').value.length} / ${MAX_REASON}`; }
+
+function closeEdit() {
+  $('editModal').classList.add('hidden');
+  editing = null;
+}
+
+async function saveEdit() {
+  if (!editing || !db || sending) return;
+  const reason = $('edReason').value.trim();
+  if (reason.length < MIN_REASON) { toast(`理由至少寫 ${MIN_REASON} 個字喔`); return; }
+  if (reason === editing.reason && editIsland === editing.island) { closeEdit(); return; }
+
+  const btn = $('edSave');
+  sending = true;
+  btn.disabled = true;
+  btn.textContent = '儲存中…';
+
+  const { data, error } = await db.from('arguments')
+    .update({ island: editIsland, reason, updated_at: new Date().toISOString(), device_id: DEVICE, actor_name: me.name })
+    .eq('id', editing.id).eq('topic', TOPIC_ID).eq('class_name', me.cls).eq('seat', me.seat)
+    .select('id');
+
+  sending = false;
+  btn.disabled = false;
+  btn.textContent = '儲存修改';
+
+  if (error) { toast('修改失敗：' + explainErr(error), 4200); return; }
+  if (!data || data.length === 0) {       // 沒有更新權限，或這則已被老師清除
+    await syncMine();
+    closeEdit();
+    toast('修改沒有成功：這則可能已被老師清除，或資料庫需要執行新版 schema.sql', 4600);
+    return;
+  }
+  closeEdit();
+  await syncMine();
+  toast('✏️ 已修改');
+}
+
+$('edCancel').addEventListener('click', closeEdit);
+$('edSave').addEventListener('click', saveEdit);
+$('edReason').addEventListener('input', updateEdCounter);
 
 $('cmCancel').addEventListener('click', closeConfirm);
 $('cmOk').addEventListener('click', doSubmit);
@@ -681,7 +704,7 @@ async function castVote(choice) {
   $('voteDisagree').disabled = true;
 
   const { error } = await db.from('votes').insert({
-    class_name: me.cls, seat: me.seat, name: me.name, choice,
+    topic: TOPIC_ID, class_name: me.cls, seat: me.seat, name: me.name, choice,
   });
 
   if (error) {
@@ -691,7 +714,7 @@ async function castVote(choice) {
       return;
     }
     applyVoteState();
-    toast('投票失敗：' + error.message, 3600);
+    toast('投票失敗：' + explainErr(error), 4200);
     return;
   }
 
@@ -699,22 +722,25 @@ async function castVote(choice) {
   applyVoteState();
 }
 
-$('voteAgree').addEventListener('click', () => castVote('贊成'));
-$('voteDisagree').addEventListener('click', () => castVote('反對'));
+$('voteAgree').addEventListener('click', () => castVote(AGREE));
+$('voteDisagree').addEventListener('click', () => castVote(DISAGREE));
 
 /* 以資料庫為準，同步「我送出過的理由」與「我投過的票」。
    老師清除本班資料後，這裡會讓學生自動解除鎖定、可以重新填寫。 */
 async function syncMine() {
   if (!db || !me) return;
   const [a, v] = await Promise.all([
-    db.from('arguments').select('island,reason')
-      .eq('class_name', me.cls).eq('seat', me.seat)
-      .order('created_at', { ascending: true }).limit(1),
+    db.from('arguments').select('*')
+      .eq('topic', TOPIC_ID).eq('class_name', me.cls).eq('seat', me.seat)
+      .order('created_at', { ascending: true }),
     db.from('votes').select('choice')
-      .eq('class_name', me.cls).eq('seat', me.seat)
+      .eq('topic', TOPIC_ID).eq('class_name', me.cls).eq('seat', me.seat)
       .order('created_at', { ascending: true }).limit(1),
   ]);
-  if (!a.error) mySub = (a.data && a.data[0]) ? { island: a.data[0].island, reason: a.data[0].reason } : null;
+  if (!a.error) {
+    mySubs = (a.data || []).map((r) => ({ id: r.id, slot: r.slot || 1, island: r.island, reason: r.reason, updated_at: r.updated_at || null, device_id: r.device_id || null }));
+    if (editing && !mySubs.some((x) => x.id === editing.id)) closeEdit();   // 被老師清除了
+  }
   if (!v.error) myVote = (v.data && v.data[0]) ? v.data[0].choice : null;
   renderMine();
   applyVoteState();
@@ -723,7 +749,7 @@ async function syncMine() {
 async function fetchStatus() {
   if (!db || !me) return;
   const { data, error } = await db.from('system_status').select('voting_open')
-    .eq('class_name', me.cls).maybeSingle();
+    .eq('topic', TOPIC_ID).eq('class_name', me.cls).maybeSingle();
   if (!error) setVotingOpen(!!(data && data.voting_open));
 }
 
@@ -737,7 +763,7 @@ function subscribeStatus() {
       { event: '*', schema: 'public', table: 'system_status', filter: `class_name=eq.${cls}` },
       (p) => {
         const row = p.new;
-        if (row && row.class_name === me.cls) {
+        if (row && me && row.topic === TOPIC_ID && row.class_name === me.cls) {
           setVotingOpen(!!row.voting_open);
           syncMine();   // 老師清除資料時也會更新這張表，順便重新確認我的狀態
         }
@@ -763,11 +789,12 @@ async function enterMain() {
   $('mainView').classList.remove('hidden');
   $('voteDock').classList.remove('hidden');
   $('meLabel').textContent = `${me.cls}　${me.seat} 號　${me.name}`;
+  $('meLabel').title = '裝置代號 #' + DEVICE;
 
   buildIslands();
   votingOpen = false;
   myVote = null;
-  mySub = null;
+  mySubs = [];
   renderMine();
   applyVoteState();
 
@@ -779,19 +806,21 @@ async function enterMain() {
 
 /* ---------- 初始化 ---------- */
 function init() {
-  fillClassList();
-  if (!CONFIGURED) $('configWarn').classList.remove('hidden');
+  document.title = topicText() + '｜學生端';
+  document.querySelectorAll('.topicTitle').forEach(renderTopicInto);
+  renderMascots();
+  $('voteQuestion').textContent = CFG.VOTE.question || '🗳️ 終極投票';
+  $('ruleText').innerHTML = ruleLong();
+  $('cmWarn').textContent = '⚠️ ' + (MULTI && EDIT ? '送出後還可以修改，也可以再寫新的理由。'
+    : MULTI ? '可以再寫新的理由，但這一則送出後不能修改。'
+    : EDIT ? '每人只能送出一則，送出後還可以修改。'
+    : '每人只能送出一次，送出後不能修改。');
+  $('voteAgree').textContent = `${CFG.VOTE.agreeEmoji || ''} ${AGREE}`.trim();
+  $('voteDisagree').textContent = `${CFG.VOTE.disagreeEmoji || ''} ${DISAGREE}`.trim();
+  $('classList').innerHTML = classOptionsHTML();
+  if (!CONFIGURED) showConfigProblems(PROBLEMS);
 
-  renderFloaters([
-    { icon: 'plant',          pos: 'left:1%;top:12%',  size: 58, op: .8 },
-    { icon: 'wafer',          pos: 'left:1%;top:34%',  size: 54, op: .8 },
-    { icon: 'scooter',        pos: 'left:1%;top:56%',  size: 58, op: .8 },
-    { icon: 'leopardcat',     pos: 'left:1%;top:77%',  size: 58, op: .85 },
-    { icon: 'ac',             pos: 'right:1%;top:18%', size: 58, op: .8 },
-    { icon: 'phone',          pos: 'right:1%;top:40%', size: 52, op: .8 },
-    { icon: 'tree',           pos: 'right:1%;top:62%', size: 58, op: .8 },
-    { icon: 'cloudedleopard', pos: 'right:1%;top:82%', size: 58, op: .85 },
-  ]);
+  renderFloaters((CFG.FLOATERS || {}).student);
 
   try {
     const saved = JSON.parse(localStorage.getItem('debate_student') || 'null');
