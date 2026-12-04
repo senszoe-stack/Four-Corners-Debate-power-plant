@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>四角辯論｜論點分析與推薦選手</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- 和教師端、學生端共用同一份設定（放在同一個資料夾即可） -->
+  <script src="config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== 莫蘭迪色調 ===== */
+    :root {
+      --bg: #ECE6DF; --card: #F8F5F1; --line: #DDD3C8; --ink: #5E5450; --mute: #9A8F88;
+      --sage: #A3B1A0; --sage-d: #6F8069; --blue: #9AABB8; --blue-d: #5F7584;
+      --rose: #C9A9A6; --rose-d: #9B6E6A; --sand: #D6C3A5; --sand-d: #8E7754; --plum: #B3A2B5; --plum-d: #7A6880;
+      --agree: #8FA48A; --disagree: #B88C88;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Huninn', 'Noto Sans TC', system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; }
+    button, input, select { font: inherit; color: inherit; }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 22px 24px 60px; }
+    .top { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+    h1 { margin: 0; font-size: 28px; font-weight: 900; }
+    .topic { margin: 2px 0 0; color: var(--mute); }
+    .ctrl { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; background: var(--card); border: 2px solid var(--line); border-radius: 999px; padding: 6px 8px 6px 16px; }
+    .pill input { border: 0; outline: 0; background: transparent; width: 9em; font-weight: 700; text-align: center; }
+    .btn { border: 2px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 16px; font-weight: 700; cursor: pointer; transition: transform .15s, background .2s; }
+    .btn:hover { background: #fff; } .btn:active { transform: scale(.96); }
+    .btn.main { background: var(--sage); border-color: var(--sage); color: #fff; }
+    .btn.on { background: var(--plum); border-color: var(--plum); color: #fff; }
+    .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--mute); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; }
+    .dot.ok { background: var(--sage); animation: br 2.4s infinite; } .dot.err { background: var(--rose); }
+    @keyframes br { 50% { opacity: .45; } }
+
+    .card { background: var(--card); border: 2px solid var(--line); border-radius: 22px; padding: 18px 20px; }
+    h2 { margin: 0 0 10px; font-size: 21px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+    h2 small { font-size: 14px; font-weight: 500; color: var(--mute); }
+    .grid { display: grid; gap: 16px; margin-top: 18px; }
+    .g-summary { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .stat { background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 12px 16px; }
+    .stat b { display: block; font-size: 30px; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 14px; color: var(--mute); }
+    .bar { height: 10px; border-radius: 99px; background: #E6DED5; overflow: hidden; margin-top: 6px; }
+    .bar i { display: block; height: 100%; border-radius: 99px; transition: width .6s; }
+
+    .g-two { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 900px) { .g-two { grid-template-columns: 1fr; } }
+    .dist { display: flex; height: 34px; border-radius: 12px; overflow: hidden; margin: 6px 0 10px; }
+    .dist div { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 14px; white-space: nowrap; overflow: hidden; transition: flex .6s; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+    .legend span::before { content: ''; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border-radius: 999px; padding: 2px 11px; font-size: 14px; background: #EEE8E1; border: 1.5px solid var(--line); }
+    .chip b { font-weight: 900; margin-left: 3px; }
+
+    /* 推薦選手 */
+    .side h3 { margin: 0 0 8px; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+    .side h3 .tag { color: #fff; border-radius: 999px; padding: 1px 12px; font-size: 15px; }
+    .pick { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: start; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; margin-top: 8px; }
+    .pick .role { font-weight: 900; font-size: 15px; border-radius: 12px; padding: 4px 0; text-align: center; color: #fff; }
+    .pick .who { font-weight: 900; font-size: 18px; }
+    .pick .why { font-size: 14px; color: var(--mute); }
+    .pick .sc { font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; }
+    .bench { margin-top: 8px; font-size: 14px; color: var(--mute); }
+    .empty { color: var(--mute); text-align: center; padding: 18px 0; }
+
+    /* 學生卡片 */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .toolbar select { border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; }
+    .g-cards { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); margin-top: 0; }
+    .stu { background: #fff; border: 2px solid var(--line); border-left-width: 8px; border-radius: 18px; padding: 12px 16px; animation: pop .5s ease both; }
+    @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+    .stu .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .stu .nm { font-weight: 900; font-size: 18px; }
+    .stu .isl { font-size: 14px; font-weight: 700; border-radius: 999px; padding: 1px 10px; background: #F1ECE6; }
+    .stu .score { margin-left: auto; font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; }
+    .stu .score small { font-size: 13px; color: var(--mute); font-weight: 500; }
+    .stu .lv { font-size: 13px; border-radius: 999px; padding: 1px 9px; color: #fff; }
+    .stu .txt { margin: 8px 0 6px; font-size: 17px; line-height: 1.75; word-break: break-all; }
+    .stu .more { font-size: 13px; color: var(--mute); }
+    .dims { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 6px 0; }
+    .dim { text-align: center; font-size: 12px; color: var(--mute); }
+    .dim .p { display: flex; gap: 2px; justify-content: center; margin-top: 2px; }
+    .dim .p i { width: 14px; height: 7px; border-radius: 4px; background: #E6DED5; }
+    .dim .p i.f { background: var(--c); }
+    .fb { font-size: 14px; margin-top: 4px; }
+    .fb div { margin-top: 2px; }
+    .fb .good { color: var(--sage-d); } .fb .tip { color: var(--rose-d); }
+    mark { border-radius: 4px; padding: 0 2px; color: inherit; }
+    mark.c { background: #DCE4D9; box-shadow: inset 0 -2px 0 var(--sage); }
+    mark.e { background: #DBE3E9; box-shadow: inset 0 -2px 0 var(--blue); }
+    mark.b { background: #EEDFDD; box-shadow: inset 0 -2px 0 var(--rose); }
+    mark.s { background: #EFE6D7; box-shadow: inset 0 -2px 0 var(--sand); }
+    .marklegend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+
+    body.proj .stu .tip-wrap, body.proj .hide-proj { display: none !important; }
+    .warn { display: none; background: #F2E3D3; border: 2px solid var(--sand); border-radius: 16px; padding: 10px 16px; margin-top: 14px; font-weight: 700; }
+    #toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 8px 20px; font-weight: 700; box-shadow: 0 8px 24px rgba(94,84,80,.18); display: none; z-index: 9; }
+    .note { font-size: 13px; color: var(--mute); margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>📊 論點分析與推薦選手</h1>
+      <p class="topic" id="topicLine"></p>
+    </div>
+    <div class="ctrl">
+      <span class="conn"><span class="dot" id="connDot"></span><span id="connText">尚未連線</span></span>
+      <span class="pill">🏫<input id="classInput" list="classList" placeholder="例：六年一班" /><datalist id="classList"></datalist>
+        <button class="btn main" id="setClassBtn">分析</button></span>
+      <button class="btn" id="projBtn" title="投影時隱藏姓名與「可以更好」的建議">🙈 投影模式</button>
+      <button class="btn" id="copyPickBtn">📋 複製推薦名單</button>
+      <button class="btn" id="aiBtn" title="複製所有理由與分析指示，貼到 Claude 可以得到更深入的分析">🤖 複製給 AI 深入分析</button>
+    </div>
+  </div>
+  <div class="warn" id="warn"></div>
+
+  <!-- 全班概況 -->
+  <div class="grid g-summary" id="summary"></div>
+
+  <div class="grid g-two">
+    <!-- 立場分布＋常見論點 -->
+    <div class="card">
+      <h2>🗺️ 全班立場分布 <small id="distNote"></small></h2>
+      <div class="dist" id="dist"></div>
+      <div class="legend" id="distLegend"></div>
+      <h2 style="margin-top:16px">💬 常見關鍵詞 <small>（2 人以上提到）</small></h2>
+      <div id="kwBox"></div>
+    </div>
+    <!-- 全班優缺點 -->
+    <div class="card">
+      <h2>🔍 全班論點的優點與可加強之處</h2>
+      <div id="classFb"></div>
+    </div>
+  </div>
+
+  <!-- 推薦選手 -->
+  <div class="card" style="margin-top:18px">
+    <h2>🏅 推薦辯論選手 <small>依論點分數挑選，每方 3 位＋候補，老師可再依上課表現調整</small></h2>
+    <div class="grid g-two" style="margin-top:4px" id="picks"></div>
+  </div>
+
+  <!-- 每位學生 -->
+  <div class="card" style="margin-top:18px">
+    <h2>🧑‍🎓 每位學生的分析 <small id="stuCount"></small></h2>
+    <div class="toolbar">
+      <select id="sortSel">
+        <option value="score">依分數（高→低）</option>
+        <option value="seat">依座號</option>
+        <option value="island">依立場</option>
+      </select>
+      <select id="filterSel"><option value="">全部立場</option></select>
+      <span class="marklegend">標色：<mark class="s">立場</mark><mark class="c">因果理由</mark><mark class="e">例子・數據・來源</mark><mark class="b">考慮另一面</mark></span>
+    </div>
+    <div class="grid g-cards" id="cards"></div>
+    <p class="note">評分方式：立場清楚、說出原因、舉例或數據、考慮另一面、表達完整，各 0～2 分，共 10 分。這是依關鍵字與字數的自動判斷，只能當參考；學生用自己的話說得好、卻沒用到這些詞，分數可能偏低。</p>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+ * 論點分析頁｜放在和 config.js 同一個資料夾即可，不需要修改
+ * 只讀取資料，不會寫入或刪除任何東西。
+ * ===================================================================== */
+const CFG = window.DEBATE_CONFIG || null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(msg, ms = 2400) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = 'none'), ms);
+}
+function warn(msg) { const w = $('warn'); w.textContent = '⚠️ ' + msg; w.style.display = 'block'; }
+
+const OK = !!(CFG && CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes('請替換') && CFG.SUPABASE_KEY && !CFG.SUPABASE_KEY.includes('請替換'));
+const db = OK ? supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY) : null;
+const TOPIC_ID = CFG ? CFG.TOPIC_ID : '';
+const ISLANDS = CFG ? CFG.ISLANDS.slice(0, 4) : [];
+const MIN_REASON = Math.max(1, (CFG && CFG.MIN_REASON) || 20);
+const TOPIC_TEXT = CFG ? ((CFG.TOPIC.before || '') + (CFG.TOPIC.highlight || '') + (CFG.TOPIC.after || '')) : '';
+// 前兩個角落算「贊成方」，後兩個算「反對方」
+const SIDES = [
+  { name: (CFG && CFG.VOTE.agree) || '贊成', keys: ISLANDS.slice(0, 2).map((i) => i.key), color: 'var(--agree)' },
+  { name: (CFG && CFG.VOTE.disagree) || '反對', keys: ISLANDS.slice(2, 4).map((i) => i.key), color: 'var(--disagree)' },
+];
+// 四個立場的莫蘭迪色
+const ISL_COLORS = ['#8FA48A', '#9AABB8', '#C7A98A', '#B88C88'];
+const islIdx = (k) => ISLANDS.findIndex((i) => i.key === k);
+
+/* =====================================================================
+ * 評分規則（想調整可以改這裡的詞彙表）
+ * ===================================================================== */
+const W = {
+  stance:  ['贊成', '同意', '支持', '應該', '需要', '必須', '反對', '不同意', '不應該', '不需要', '不支持', '認為', '覺得', '主張', '我想'],
+  cause:   ['因為', '所以', '因此', '由於', '導致', '造成', '才能', '才會', '就會', '如果', '否則', '以免', '為了', '可以讓', '會讓', '使得', '結果', '這樣'],
+  source:  ['根據', '研究', '調查', '統計', '報導', '新聞', '專家', '政府', '資料', '數據', '科學家', '課本', '書上', '網路上'],
+  example: ['例如', '比如', '像是', '舉例', '譬如', '好比', '就像', '有一次', '我曾經', '我看過', '我家', '我們家', '媽媽', '爸爸', '阿公', '阿嬤', '生活中', '以前', '現在的'],
+  balance: ['雖然', '但是', '但', '不過', '可是', '然而', '另一方面', '同時', '也要', '也應該', '除非', '缺點', '風險', '代價', '取捨', '兼顧', '平衡'],
+};
+const DATA_RE = /[0-9０-９]+(?:\.[0-9]+)?\s*(?:%|％|倍|萬|億|度|年|座|家|人|元|公里|小時)?|百分之[一二三四五六七八九十百]+|[一二兩三四五六七八九十幾]+(?:倍|成)|[一二兩三四五六七八九十百千]+[萬億]/g;
+const SILLY_RE = /(.)\1{3,}|哈哈|呵呵|嘻嘻|XD|ㄏㄏ|87|不知道|隨便/i;
+const STRONG_BAL = ['雖然', '另一方面', '兼顧', '平衡', '取捨', '然而'];
+
+// 從辯題抓「題目關鍵詞」（雙字詞），用來判斷有沒有扣題
+const TOPIC_STOP = new Set('你我他的了嗎呢是在與和及或更多要由應該可以如何什麼為何？?，,。！!、 '.split(''));
+let _topicWords = null;
+function topicWords() {   // 第一次用到時才計算（需要下方的中文斷詞）
+  if (_topicWords) return _topicWords;
+  const set = new Set(words(TOPIC_TEXT).filter((w) => /^[\u4e00-\u9fff]{2,}$/.test(w)));
+  if (CFG && CFG.TOPIC.highlight) set.add(CFG.TOPIC.highlight);
+  _topicWords = [...set].filter((w) => !['應該', '可以', '更多', '如何', '什麼'].includes(w) && !W.stance.includes(w));
+  return _topicWords;
+}
+
+const found = (text, list) => list.filter((w) => text.includes(w));
+const uniq = (a) => [...new Set(a)];
+
+/* 分析一則理由：回傳五個面向的分數、優點、可以更好、要標色的詞 */
+function analyze(reason) {
+  const t = String(reason || '').trim();
+  const len = [...t.replace(/\s/g, '')].length;
+  const r = { len, dims: {}, good: [], tips: [], marks: [] };
+
+  // 1. 立場清楚＋扣題
+  const st = found(t, W.stance);
+  const rel = topicWords().filter((w) => t.includes(w));
+  r.dims.stance = (st.length ? 1 : 0) + (rel.length ? 1 : 0);
+  r.marks.push(...st.map((w) => ['s', w]));
+  if (r.dims.stance === 2) r.good.push(`立場清楚，而且扣緊題目（提到「${rel[0]}」）`);
+  else if (!st.length) r.tips.push('開頭先清楚說出「我贊成／我反對……」');
+  else r.tips.push('可以直接點出題目的重點詞，讓別人知道你在回應哪一點');
+
+  // 2. 說出原因（因果）
+  const ca = uniq(found(t, W.cause));
+  r.dims.cause = ca.length >= 2 ? 2 : ca.length;
+  r.marks.push(...ca.map((w) => ['c', w]));
+  if (r.dims.cause === 2) r.good.push(`有用「${ca.slice(0, 2).join('…')}」把原因和結果連起來`);
+  else if (r.dims.cause === 1) {
+    const effect = ['所以', '因此', '結果', '導致', '造成', '才能', '才會', '就會', '使得', '會讓', '可以讓', '這樣'].includes(ca[0]);
+    r.tips.push(effect ? `已經說了結果（${ca[0]}），可以再用「因為……」說清楚原因` : `已經用了「${ca[0]}」，可以再補上「所以會怎樣」，讓因果更完整`);
+  }
+  else r.tips.push('用「因為……所以……」說明原因');
+
+  // 3. 舉例・數據・來源
+  const data = t.match(DATA_RE) || [];
+  const src = found(t, W.source), ex = found(t, W.example);
+  r.dims.evid = (data.length || src.length) ? 2 : (ex.length ? 1 : 0);
+  r.marks.push(...uniq(data).map((w) => ['e', w]), ...src.map((w) => ['e', w]), ...ex.map((w) => ['e', w]));
+  if (data.length) r.good.push(`有用數字（${uniq(data).slice(0, 2).join('、')}）增加說服力`);
+  else if (src.length) r.good.push(`有提到資料來源（${src[0]}），很有說服力`);
+  else if (ex.length) { r.good.push('有舉生活中的例子'); r.tips.push('再加一個數字或資料來源（如新聞、課本）會更有力'); }
+  else r.tips.push('加上一個例子、數字或生活經驗來支持');
+
+  // 4. 考慮另一面
+  const ba = uniq(found(t, W.balance)).filter((w) => !(w === '但' && t.includes('但是')));
+  r.dims.bal = (ba.length >= 2 || found(t, STRONG_BAL).length) ? 2 : (ba.length ? 1 : 0);
+  r.marks.push(...ba.map((w) => ['b', w]));
+  if (r.dims.bal === 2) r.good.push('有考慮到另一面的想法，論點很周延');
+  else if (r.dims.bal === 1) r.good.push(`有用「${ba[0]}」提到不同的情況`);
+  else r.tips.push('想想對方會怎麼反駁，用「雖然……但是……」回應');
+
+  // 5. 表達完整（字數、認真程度）
+  const silly = SILLY_RE.test(t);
+  r.dims.expr = silly ? 0 : (len >= MIN_REASON * 3 ? 2 : len >= MIN_REASON * 1.75 ? 1 : 0);
+  if (silly) r.tips.push('內容有不認真的字詞，請用完整的句子表達想法');
+  else if (r.dims.expr === 2) r.good.push(`內容完整（${len} 字）`);
+  else r.tips.push('多寫一兩句，把想法說完整');
+  if (len > 40 && !/[，。,.!！?？；;、]/.test(t)) r.tips.push('加上標點符號，讀起來更清楚');
+
+  r.score = r.dims.stance + r.dims.cause + r.dims.evid + r.dims.bal + r.dims.expr;
+  r.level = r.score >= 9 ? ['論點完整', 'var(--sage-d)'] : r.score >= 6 ? ['不錯喔', 'var(--blue-d)'] : r.score >= 3 ? ['再加油', 'var(--sand-d)'] : ['再想一想', 'var(--rose-d)'];
+  return r;
+}
+
+const DIMS = [
+  ['stance', '立場', 'var(--sand)'], ['cause', '原因', 'var(--sage)'], ['evid', '舉證', 'var(--blue)'],
+  ['bal', '另一面', 'var(--rose)'], ['expr', '完整', 'var(--plum)'],
+];
+
+/* 把理由中的關鍵詞標色 */
+function highlight(text, marks) {
+  const list = uniq(marks.map((m) => m[1])).sort((a, b) => b.length - a.length);
+  if (!list.length) return esc(text);
+  const kind = {}; marks.forEach(([k, w]) => { if (!kind[w]) kind[w] = k; });
+  const re = new RegExp(list.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  let out = '', last = 0, m;
+  while ((m = re.exec(text))) {
+    out += esc(text.slice(last, m.index)) + `<mark class="${kind[m[0]]}">${esc(m[0])}</mark>`;
+    last = m.index + m[0].length;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  return out + esc(text.slice(last));
+}
+
+/* =====================================================================
+ * 資料與即時更新
+ * ===================================================================== */
+let currentClass = '';
+let rows = [];          // arguments
+let channel = null, pollTimer = null, renderTimer = null;
+let proj = false;
+
+function setConn(s) {
+  $('connDot').className = 'dot' + (s === 'ok' ? ' ok' : s === 'err' ? ' err' : '');
+  $('connText').textContent = s === 'ok' ? '即時更新中' : s === 'err' ? '連線異常，重試中…' : '尚未連線';
+}
+
+async function load() {
+  if (!db || !currentClass) return;
+  const { data, error } = await db.from('arguments').select('*')
+    .eq('topic', TOPIC_ID).eq('class_name', currentClass).order('created_at', { ascending: true });
+  if (error) {
+    warn('讀取資料失敗：' + error.message + (/topic/i.test(error.message) ? '（請到 Supabase 執行新版 schema.sql）' : ''));
+    return;
+  }
+  rows = data || [];
+  render();
+}
+const scheduleRender = () => { clearTimeout(renderTimer); renderTimer = setTimeout(load, 400); };
+
+async function setClass(name) {
+  name = (name || '').trim();
+  if (!name) { toast('請輸入班級'); return; }
+  if (!db) { warn('找不到 config.js 或設定不完整：請把 analysis.html 放在和 config.js 同一個資料夾'); return; }
+  currentClass = name;
+  $('classInput').value = name;
+  try { localStorage.setItem('debate_teacher_class', name); } catch (_) {}
+  if (channel) { await db.removeChannel(channel); channel = null; }
+  channel = db.channel('analysis-' + Date.now())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'arguments', filter: `class_name=eq.${name}` }, () => scheduleRender())
+    .subscribe((s) => setConn(s === 'SUBSCRIBED' ? 'ok' : (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') ? 'err' : 'off'));
+  clearInterval(pollTimer);
+  pollTimer = setInterval(load, 15000);   // 保險：老師清除資料（刪除）時也會更新
+  await load();
+}
+
+/* 每位學生：同一座號若有多則理由，取分數最高的那則代表他 */
+function students() {
+  const by = new Map();
+  rows.forEach((r) => {
+    const a = analyze(r.reason);
+    const cur = by.get(r.seat);
+    const item = { ...r, a };
+    if (!cur) by.set(r.seat, { seat: r.seat, name: r.name, best: item, all: [item] });
+    else { cur.all.push(item); if (a.score > cur.best.a.score) cur.best = item; cur.name = r.name; }
+  });
+  return [...by.values()];
+}
+const sideOf = (island) => SIDES.findIndex((s) => s.keys.includes(island));
+const who = (s) => proj ? `${s.seat} 號` : `${s.seat} 號 ${s.name}`;
+
+/* =====================================================================
+ * 畫面
+ * ===================================================================== */
+function render() {
+  const S = students();
+  const n = S.length;
+  const avg = n ? S.reduce((t, s) => t + s.best.a.score, 0) / n : 0;
+  const pct = (f) => n ? Math.round(S.filter(f).length / n * 100) : 0;
+
+  /* 全班概況 */
+  const stats = [
+    ['已作答', n + ' 人', null, null],
+    ['平均分數', avg.toFixed(1) + ' / 10', avg * 10, 'var(--plum)'],
+    ['有說出原因', pct((s) => s.best.a.dims.cause > 0) + '%', pct((s) => s.best.a.dims.cause > 0), 'var(--sage)'],
+    ['有舉例或數據', pct((s) => s.best.a.dims.evid > 0) + '%', pct((s) => s.best.a.dims.evid > 0), 'var(--blue)'],
+    ['有考慮另一面', pct((s) => s.best.a.dims.bal > 0) + '%', pct((s) => s.best.a.dims.bal > 0), 'var(--rose)'],
+  ];
+  $('summary').innerHTML = stats.map(([l, v, p, c]) =>
+    `<div class="stat"><span>${l}</span><b>${v}</b>${p == null ? '' : `<div class="bar"><i style="width:${p}%;background:${c}"></i></div>`}</div>`).join('');
+
+  /* 立場分布 */
+  const cnt = ISLANDS.map((i) => S.filter((s) => s.best.island === i.key).length);
+  $('dist').innerHTML = n ? ISLANDS.map((isl, i) => cnt[i] ? `<div style="flex:${cnt[i]};background:${ISL_COLORS[i]}" title="${esc(isl.key)}">${cnt[i]} 人</div>` : '').join('')
+    : '<div style="flex:1;background:#E6DED5;color:var(--mute)">還沒有學生作答</div>';
+  $('distLegend').innerHTML = ISLANDS.map((isl, i) => `<span style="--c:${ISL_COLORS[i]}">${esc(isl.emoji)} ${esc(isl.key)} ${cnt[i]}</span>`).join('');
+  const sideN = SIDES.map((sd) => S.filter((s) => sd.keys.includes(s.best.island)).length);
+  $('distNote').textContent = n ? `${SIDES[0].name}方 ${sideN[0]} 人 ｜ ${SIDES[1].name}方 ${sideN[1]} 人` : '';
+
+  /* 常見關鍵詞（各方分開） */
+  $('kwBox').innerHTML = SIDES.map((sd, si) => {
+    const kw = keywords(S.filter((s) => sideOf(s.best.island) === si));
+    return `<div style="margin-top:6px"><b style="color:${sd.color}">${esc(sd.name)}方：</b>` +
+      (kw.length ? `<span class="chips" style="display:inline-flex">${kw.map(([w, c]) => `<span class="chip">${esc(w)}<b>${c}</b></span>`).join('')}</span>` : '<span style="color:var(--mute)">（資料還不夠）</span>') + '</div>';
+  }).join('');
+
+  /* 全班優缺點 */
+  $('classFb').innerHTML = n ? classFeedback(S) : '<p class="empty">學生送出理由後，這裡會即時出現分析</p>';
+
+  /* 推薦選手 */
+  $('picks').innerHTML = SIDES.map((sd, si) => pickHTML(sd, S.filter((s) => sideOf(s.best.island) === si))).join('');
+
+  /* 學生卡片 */
+  const sort = $('sortSel').value, fil = $('filterSel').value;
+  let list = S.filter((s) => !fil || s.best.island === fil);
+  list.sort(sort === 'seat' ? (a, b) => a.seat - b.seat
+    : sort === 'island' ? (a, b) => islIdx(a.best.island) - islIdx(b.best.island) || b.best.a.score - a.best.a.score
+    : (a, b) => b.best.a.score - a.best.a.score || a.seat - b.seat);
+  $('stuCount').textContent = n ? `（${list.length} 人）` : '';
+  $('cards').innerHTML = list.length ? list.map(cardHTML).join('') : '<p class="empty">目前沒有資料</p>';
+}
+
+function cardHTML(s) {
+  const b = s.best, a = b.a, i = islIdx(b.island);
+  const isl = ISLANDS[i] || { emoji: '', key: b.island };
+  return `<div class="stu" style="border-left-color:${ISL_COLORS[i] || '#ccc'}">
+    <div class="hd">
+      <span class="nm">${esc(who(s))}</span>
+      <span class="isl">${esc(isl.emoji)} ${esc(isl.key)}</span>
+      <span class="lv" style="background:${a.level[1]}">${a.level[0]}</span>
+      <span class="score">${a.score}<small> / 10</small></span>
+    </div>
+    <div class="txt">${highlight(b.reason, a.marks)}</div>
+    ${s.all.length > 1 ? `<div class="more">共 ${s.all.length} 則理由，這裡顯示分數最高的一則</div>` : ''}
+    <div class="dims">${DIMS.map(([k, l, c]) => `<div class="dim">${l}<div class="p" style="--c:${c}"><i class="${a.dims[k] >= 1 ? 'f' : ''}"></i><i class="${a.dims[k] >= 2 ? 'f' : ''}"></i></div></div>`).join('')}</div>
+    <div class="fb">
+      ${a.good.map((g) => `<div class="good">👍 ${esc(g)}</div>`).join('')}
+      <div class="tip-wrap">${a.tips.slice(0, 2).map((t) => `<div class="tip">💡 ${esc(t)}</div>`).join('')}</div>
+    </div>
+  </div>`;
+}
+
+/* 全班的共同優點與可以加強的地方 */
+function classFeedback(S) {
+  const n = S.length;
+  const rate = (k, v = 1) => S.filter((s) => s.best.a.dims[k] >= v).length / n;
+  const items = [
+    ['stance', '立場清楚、扣緊題目', rate('stance', 2), '提醒學生開頭先說「我贊成／反對」，並點出題目的重點'],
+    ['cause', '能說出原因（因果）', rate('cause'), '練習「因為……所以……」的句型，把原因和結果連起來'],
+    ['evid', '有舉例、數據或來源', rate('evid'), '請學生找一則新聞、課本資料或一個數字來支持自己的說法'],
+    ['bal', '會考慮另一面', rate('bal'), '請學生想「對方會怎麼說？」，用「雖然……但是……」回應'],
+    ['expr', '表達完整', rate('expr'), '鼓勵學生多寫一兩句，把想法說完整'],
+  ];
+  const good = items.filter((x) => x[2] >= .6).sort((a, b) => b[2] - a[2]);
+  const weak = items.filter((x) => x[2] < .5).sort((a, b) => a[2] - b[2]);
+  const row = (x, c) => `<div style="margin:6px 0"><div style="display:flex;justify-content:space-between"><span>${x[1]}</span><b>${Math.round(x[2] * 100)}%</b></div><div class="bar"><i style="width:${Math.round(x[2] * 100)}%;background:${c}"></i></div></div>`;
+  const top = S.slice().sort((a, b) => b.best.a.score - a.best.a.score)[0];
+  return `<div><b style="color:var(--sage-d)">✅ 全班做得好的地方</b>
+      ${good.length ? good.map((x) => row(x, 'var(--sage)')).join('') : '<p style="margin:4px 0;color:var(--mute)">還沒有超過六成同學都做到的項目，繼續加油！</p>'}
+    </div>
+    <div style="margin-top:12px"><b style="color:var(--rose-d)">🌱 全班可以加強的地方</b>
+      ${weak.length ? weak.map((x) => row(x, 'var(--rose)') + `<div style="font-size:14px;color:var(--mute);margin:-2px 0 6px">→ ${x[3]}</div>`).join('') : '<p style="margin:4px 0;color:var(--mute)">每一項都有一半以上同學做到，很棒！</p>'}
+    </div>
+    ${top && top.best.a.score >= 6 ? `<div style="margin-top:12px;padding:10px 12px;background:#fff;border-radius:14px;border:2px dashed var(--line)">
+      <b>🌟 示範論點</b>（${esc(who(top))}，${top.best.a.score} 分）<div style="margin-top:4px">${highlight(top.best.reason, top.best.a.marks)}</div></div>` : ''}`;
+}
+
+/* 推薦選手：立論（最完整）→ 舉證（證據最強）→ 反駁/結辯（最會考慮另一面）→ 候補 */
+function pickHTML(sd, list) {
+  const head = `<h3><span class="tag" style="background:${sd.color}">${esc(sd.name)}方</span><small style="color:var(--mute);font-weight:500">${list.length} 人</small></h3>`;
+  if (!list.length) return `<div class="side">${head}<p class="empty">還沒有學生選這一方</p></div>`;
+  const pool = list.slice().sort((a, b) => b.best.a.score - a.best.a.score || b.best.a.len - a.best.a.len);
+  const take = (key) => {
+    if (!pool.length) return null;
+    let i = 0;
+    if (key) pool.forEach((s, j) => { const x = pool[i].best.a, y = s.best.a; if (y.dims[key] > x.dims[key] || (y.dims[key] === x.dims[key] && y.score > x.score)) i = j; });
+    return pool.splice(i, 1)[0];
+  };
+  const roles = [
+    ['立論', 'var(--sage-d)', null, (a) => `論點最完整（${a.score} 分）` + (a.good[0] ? '：' + a.good[0] : '')],
+    ['舉證', 'var(--blue-d)', 'evid', (a) => a.dims.evid >= 2 ? '能用數據或資料來源支持論點' : a.dims.evid ? '會舉生活中的例子' : '論點清楚，可再補充證據'],
+    ['反駁・結辯', 'var(--rose-d)', 'bal', (a) => a.dims.bal >= 2 ? '會考慮對方的想法，適合反駁與總結' : a.dims.bal ? '有提到不同情況，可以練習回應對方' : '表達清楚，可練習預想對方的反駁'],
+  ];
+  const picks = roles.map(([r, c, key, why]) => { const s = take(key); return s && { r, c, s, why: why(s.best.a) }; }).filter(Boolean);
+  const bench = pool.filter((s) => s.best.a.score >= 3).slice(0, 2);   // 候補至少要 3 分
+  return `<div class="side">${head}
+    ${picks.map((p) => `<div class="pick"><div class="role" style="background:${p.c}">${p.r}</div>
+      <div><div class="who">${esc(who(p.s))}</div><div class="why">${esc(p.why)}</div></div>
+      <div class="sc">${p.s.best.a.score}</div></div>`).join('')}
+    ${bench.length ? `<div class="bench">候補：${bench.map((s) => `${esc(who(s))}（${s.best.a.score} 分）`).join('、')}</div>` : ''}
+  </div>`;
+}
+
+/* 常見關鍵詞：各方理由中有 2 位以上同學提到的詞（用瀏覽器內建的中文斷詞） */
+const KW_STOP = new Set(['因為', '所以', '我們', '如果', '可以', '應該', '需要', '這樣', '覺得', '認為', '但是', '不過', '可是', '雖然', '還是', '就是', '沒有', '一個', '他們', '大家', '自己', '這個', '那個', '的話', '比較', '非常', '贊成', '反對', '同意', '不同意', '而且', '也是', '就會', '才能', '時候', '什麼', '很多', '更多', '不會', '可能', '一定', '因此', '然後', '來說', '大部分', '大致', '強烈', '理由', '同學', '壓力', '測試', '不要', '要是', '有人', '我覺得', '已經', '一直', '真的', '這些', '那些', '會有', '還有', '所有', '只是', '如何', '其實', '我認為', '不應該', '不需要', '不支持', '支持', '主張', '必須', '例如', '比如', '像是', '根據']);
+const SEG = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter('zh-Hant', { granularity: 'word' }) : null;
+function words(t) {
+  if (SEG) return [...SEG.segment(t)].filter((x) => x.isWordLike).map((x) => x.segment);
+  const out = []; for (let i = 0; i < t.length - 1; i++) out.push(t[i] + t[i + 1]); return out;   // 舊瀏覽器：退回雙字詞
+}
+function keywords(list) {
+  const c = new Map();
+  list.forEach((s) => {
+    const seen = new Set();
+    s.all.forEach((r) => words(r.reason || '').forEach((w) => {
+      if (/^[\u4e00-\u9fffA-Za-z0-9]{2,8}$/.test(w) && !KW_STOP.has(w) && !/^\d+$/.test(w)) seen.add(w);
+    }));
+    seen.forEach((w) => c.set(w, (c.get(w) || 0) + 1));
+  });
+  return [...c].filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 10);
+}
+
+/* =====================================================================
+ * 按鈕：投影模式、複製推薦名單、複製給 AI
+ * ===================================================================== */
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch (_) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast(msg); } catch (e) { toast('無法自動複製'); }
+    ta.remove();
+  }
+}
+
+function copyPicks() {
+  const lines = [`【${TOPIC_TEXT}】${currentClass} 推薦辯論選手`];
+  document.querySelectorAll('#picks .side').forEach((sd) => {
+    lines.push('', sd.querySelector('.tag') ? sd.querySelector('.tag').textContent : '');
+    sd.querySelectorAll('.pick').forEach((p) => lines.push(`・${p.querySelector('.role').textContent}：${p.querySelector('.who').textContent}（${p.querySelector('.why').textContent}）`));
+    const b = sd.querySelector('.bench'); if (b) lines.push('・' + b.textContent);
+  });
+  copy(lines.join('\n'), '📋 已複製推薦名單');
+}
+
+function copyForAI() {
+  const S = students().sort((a, b) => a.seat - b.seat);
+  if (!S.length) { toast('還沒有資料'); return; }
+  const body = S.map((s) => s.all.map((r) => `${s.seat}號｜${r.island}｜${r.reason}`).join('\n')).join('\n');
+  const prompt = `我是國小老師，學生剛完成「四角辯論」，辯題是：「${TOPIC_TEXT}」。
+四個立場：${ISLANDS.map((i) => i.key).join('、')}（前兩個為${SIDES[0].name}方，後兩個為${SIDES[1].name}方）。
+以下是每位學生的立場與理由（座號｜立場｜理由）：
+
+${body}
+
+請幫我：
+1. 歸納兩方各自最主要的 3～4 個論點，並指出哪些論點最有說服力、哪些還缺少證據。
+2. 指出全班論點共同的優點與可以加強的地方，並給我 2～3 個下一堂課可以用的引導問題。
+3. 從兩方各推薦 3 位辯論選手（立論、舉證、反駁結辯），說明推薦原因，並各列 2 位候補。
+4. 每位學生給一句簡短、正向又具體的回饋（適合國小六年級學生閱讀）。`;
+  copy(prompt, '🤖 已複製！貼到 Claude 就能得到更深入的分析');
+}
+
+/* ===================================================================== */
+function init() {
+  if (!CFG) { warn('找不到 config.js：請把 analysis.html 放在和 config.js 同一個資料夾'); return; }
+  document.title = '論點分析｜' + TOPIC_TEXT;
+  $('topicLine').textContent = '辯題：' + TOPIC_TEXT;
+  const g = ['一', '二', '三', '四', '五', '六'], nn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  $('classList').innerHTML = g.flatMap((a) => nn.map((b) => `<option value="${a}年${b}班"></option>`)).join('');
+  $('filterSel').innerHTML += ISLANDS.map((i) => `<option value="${esc(i.key)}">${esc(i.emoji)} ${esc(i.key)}</option>`).join('');
+  $('setClassBtn').addEventListener('click', () => setClass($('classInput').value));
+  $('classInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') setClass(e.target.value); });
+  $('sortSel').addEventListener('change', render);
+  $('filterSel').addEventListener('change', render);
+  $('projBtn').addEventListener('click', () => {
+    proj = !proj; document.body.classList.toggle('proj', proj); $('projBtn').classList.toggle('on', proj);
+    $('projBtn').textContent = proj ? '👀 一般模式' : '🙈 投影模式'; render();
+  });
+  $('copyPickBtn').addEventListener('click', copyPicks);
+  $('aiBtn').addEventListener('click', copyForAI);
+  render();
+  if (!OK) { warn('config.js 的 SUPABASE_URL / SUPABASE_KEY 尚未填寫'); return; }
+  let saved = ''; try { saved = localStorage.getItem('debate_teacher_class') || ''; } catch (_) {}
+  if (saved) setClass(saved);
+}
+init();
+</script>
+</body>
+</html>
