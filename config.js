@@ -45,7 +45,7 @@ window.DEBATE_CONFIG = {
 
   /* ⑥ 理由字數：最少幾字（不想限制改成 1）、最多幾字 */
   MIN_REASON: 20,
-  MAX_REASON: 120,
+  MAX_REASON: 9999,
 
   /* ⑥-2 理由送出方式
        ALLOW_MULTIPLE：true = 每位學生可以送出很多則理由；false = 每人只能一則
