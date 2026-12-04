@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>四角辯論｜公投選舉公報</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- 和教師端、學生端共用同一份設定（放在同一個資料夾即可） -->
+  <script src="config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== 莫蘭迪色調 ===== */
+    :root {
+      --bg: #E9E3DC; --paper: #FBF9F6; --line: #D8CEC3; --ink: #4F4743; --mute: #8F857E;
+      --pro: #8FA48A; --pro-d: #5F7459; --pro-l: #E7ECE4;
+      --con: #B88C88; --con-d: #8A5F5B; --con-l: #F1E6E4;
+      --gold: #C2AE8C; --fs: 15px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans TC', system-ui, sans-serif; }
+    button, input, select { font: inherit; color: inherit; }
+
+    /* ---------- 控制列（列印時隱藏） ---------- */
+    .bar { position: sticky; top: 0; z-index: 5; background: #F4F0EB; border-bottom: 2px solid var(--line); padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+    .bar b { font-weight: 900; }
+    .bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+    .bar input[type=text], .bar input[type=date], .bar select { border: 2px solid var(--line); background: #fff; border-radius: 10px; padding: 4px 8px; }
+    .bar input.cls { width: 8em; font-weight: 700; }
+    .btn { border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 14px; font-weight: 700; cursor: pointer; }
+    .btn.main { background: var(--pro); border-color: var(--pro); color: #fff; }
+    .btn.print { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .conn { font-size: 13px; color: var(--mute); }
+    .hint { width: 100%; font-size: 13px; color: var(--mute); }
+    #warn { display: none; margin: 12px auto 0; max-width: 980px; background: #F2E3D3; border: 2px solid var(--gold); border-radius: 12px; padding: 8px 14px; font-weight: 700; }
+
+    /* ---------- 公報紙面 ---------- */
+    .sheet { width: min(980px, 96vw); margin: 18px auto 40px; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(79,71,67,.15); padding: 34px 40px 30px; font-size: var(--fs); }
+    .frame { border: 3px double #B9AC9F; padding: 22px 26px 20px; }
+    .mast { text-align: center; border-bottom: 3px solid var(--ink); padding-bottom: 12px; }
+    .mast .org { font-size: 1.05em; letter-spacing: .3em; color: var(--mute); }
+    .mast h1 { margin: 4px 0 2px; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 2.6em; letter-spacing: .25em; }
+    .mast .meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 26px; font-size: .95em; color: var(--mute); }
+    .mast .meta b { color: var(--ink); }
+
+    .main-text { margin: 18px 0 6px; display: grid; grid-template-columns: 5.2em 1fr; border: 2px solid var(--ink); }
+    .main-text .k { background: var(--ink); color: #fff; font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 1.15em; display: flex; align-items: center; justify-content: center; letter-spacing: .2em; writing-mode: vertical-rl; padding: 10px 0; }
+    .main-text .v { padding: 12px 18px; }
+    .main-text .q { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 1.7em; line-height: 1.45; }
+    .main-text .desc { margin-top: 6px; color: var(--mute); line-height: 1.7; outline: none; }
+    .main-text .desc:focus, [contenteditable]:focus { background: #fff8ec; }
+
+    .vote-how { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 30px; margin: 12px 0 4px; font-size: .95em; }
+    .vote-how span { display: inline-flex; align-items: center; gap: 6px; }
+    .vote-how i { display: inline-block; width: 1.25em; height: 1.25em; border: 2px solid var(--ink); border-radius: 50%; }
+
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 14px; }
+    .side { border: 2px solid var(--c); background: var(--cl); border-radius: 4px; display: flex; flex-direction: column; }
+    .side .hd { background: var(--c); color: #fff; text-align: center; padding: 8px 6px 6px; }
+    .side .hd .t { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 1.55em; letter-spacing: .35em; }
+    .side .hd .s { font-size: .9em; opacity: .92; }
+    .side .body { padding: 12px 14px 14px; flex: 1; }
+    .side h3 { margin: 0 0 6px; font-family: 'Noto Serif TC', serif; font-size: 1.12em; color: var(--cd); display: flex; align-items: center; gap: 6px; }
+    .side h3::before { content: ''; width: 6px; height: 1.05em; background: var(--c); border-radius: 2px; }
+    .points { margin: 0 0 12px; padding: 0; list-style: none; }
+    .points li { display: flex; gap: 8px; line-height: 1.6; margin: 3px 0; }
+    .points li .n { flex: none; width: 1.55em; height: 1.55em; border-radius: 50%; background: var(--c); color: #fff; font-weight: 900; font-size: .85em; display: flex; align-items: center; justify-content: center; margin-top: .15em; }
+    .points li .x { outline: none; }
+    .kw { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; }
+    .kw span { background: #fff; border: 1.5px solid var(--c); color: var(--cd); border-radius: 999px; padding: 0 9px; font-size: .88em; font-weight: 700; }
+    .quote { background: #fff; border-left: 5px solid var(--c); border-radius: 3px; padding: 7px 10px 7px 12px; margin: 0 0 8px; line-height: 1.7; break-inside: avoid; }
+    .quote .who { font-weight: 900; color: var(--cd); margin-right: 4px; }
+    .quote .pick { float: right; margin: 2px 0 0 6px; }
+    .quote.off { opacity: .35; }
+    .empty { color: var(--mute); text-align: center; padding: 20px 0; }
+    .count { font-size: .85em; color: var(--mute); text-align: right; margin-top: 2px; }
+
+    .foot { margin-top: 16px; border-top: 1.5px solid var(--line); padding-top: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: .85em; color: var(--mute); }
+    .foot [contenteditable] { outline: none; }
+
+    /* ---------- 列印 ---------- */
+    @page { size: A4 portrait; margin: 10mm; }
+    @media print {
+      body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .bar, #warn, .pick, .quote.off, .count { display: none !important; }
+      .sheet { width: auto; margin: 0; border: 0; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bar">
+  <b>🗳️ 公投選舉公報</b>
+  <label>🏫 班級 <input class="cls" type="text" id="classInput" list="classList" placeholder="例：六年一班" /><datalist id="classList"></datalist></label>
+  <button class="btn main" id="loadBtn">產生公報</button>
+  <span class="conn" id="conn"></span>
+  <label>案號 <input type="text" id="caseNo" value="第 1 案" style="width:6em" /></label>
+  <label>投票日 <input type="date" id="voteDate" /></label>
+  <label>姓名 <select id="nameMode"><option value="full">座號＋姓名</option><option value="seat">只顯示座號</option><option value="anon">匿名</option></select></label>
+  <label>每方最多 <select id="maxN"><option>4</option><option selected>6</option><option>8</option><option>10</option><option value="999">全部</option></select> 則</label>
+  <label>字級 <input type="range" id="fs" min="12" max="20" value="15" /></label>
+  <label>紙張 <select id="paper"><option value="A4">A4 直式</option><option value="A3">A3 直式</option></select></label>
+  <button class="btn print" id="printBtn">🖨️ 列印 / 存成 PDF</button>
+  <div class="hint">✏️ 公報上的「說明」「主要論點」和頁尾都可以直接點進去修改；理由旁的勾選框可以決定要不要印出來（不認真的回答會自動取消勾選）。列印時選「另存為 PDF」即可存檔。</div>
+</div>
+<div id="warn"></div>
+
+<div class="sheet" id="sheet">
+  <div class="frame">
+    <div class="mast">
+      <div class="org" id="orgLine">班級公民投票</div>
+      <h1>公投選舉公報</h1>
+      <div class="meta"><span>案號：<b id="mCase">第 1 案</b></span><span>班級：<b id="mClass">—</b></span><span>投票日：<b id="mDate">—</b></span></div>
+    </div>
+
+    <div class="main-text">
+      <div class="k">主文</div>
+      <div class="v">
+        <div class="q" id="question"></div>
+        <div class="desc" id="desc" contenteditable="true">本案由全班同學在「四角辯論」中發表的意見整理而成。請詳細閱讀正、反雙方的理由，經過思考後，投下你神聖的一票。</div>
+      </div>
+    </div>
+
+    <div class="vote-how">
+      <span>投票方式：圈選一項</span>
+      <span><i></i> <b id="agreeWord">同意</b></span>
+      <span><i></i> <b id="disagreeWord">不同意</b></span>
+    </div>
+
+    <div class="cols">
+      <div class="side" id="proSide" style="--c:var(--pro);--cd:var(--pro-d);--cl:var(--pro-l)"></div>
+      <div class="side" id="conSide" style="--c:var(--con);--cd:var(--con-d);--cl:var(--con-l)"></div>
+    </div>
+
+    <div class="foot">
+      <span contenteditable="true">意見內容由學生撰寫，文責由發表人自負；本公報僅供班級教學使用。</span>
+      <span id="stamp"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+ * 公投選舉公報｜放在和 config.js 同一個資料夾即可，不需要修改
+ * 正方＝第 1 個角落（非常贊成），反方＝第 4 個角落（非常反對）
+ * 只讀取資料，不會寫入或刪除任何東西。
+ * ===================================================================== */
+const CFG = window.DEBATE_CONFIG || null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function warn(m) { const w = $('warn'); w.textContent = '⚠️ ' + m; w.style.display = 'block'; }
+
+const OK = !!(CFG && CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes('請替換') && CFG.SUPABASE_KEY && !CFG.SUPABASE_KEY.includes('請替換'));
+const db = OK ? supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY) : null;
+const TOPIC_ID = CFG ? CFG.TOPIC_ID : '';
+const ISL = CFG ? CFG.ISLANDS : [];
+const PRO_KEY = ISL[0] ? ISL[0].key : '非常贊成';
+const CON_KEY = ISL[3] ? ISL[3].key : '非常反對';
+const TOPIC_TEXT = CFG ? ((CFG.TOPIC.before || '') + (CFG.TOPIC.highlight || '') + (CFG.TOPIC.after || '')) : '';
+
+let currentClass = '', rows = [], channel = null, poll = null, timer = null;
+const excluded = new Set();      // 老師取消勾選、不要印出的理由 id
+const seenIds = new Set();       // 看過的理由（不認真的回答第一次出現時自動取消勾選）
+const editedPoints = {};         // 老師修改過的「主要論點」文字
+
+/* ---------- 理由品質（用來排序，讓論點較完整的排前面） ---------- */
+const hasAny = (t, a) => a.some((w) => t.includes(w));
+function quality(t) {
+  let s = 0;
+  if (hasAny(t, ['因為', '所以', '因此', '由於', '導致', '造成', '如果'])) s += 2;
+  if (/[0-9０-９]|百分之|[%％]/.test(t) || hasAny(t, ['根據', '研究', '調查', '報導', '新聞', '資料', '數據'])) s += 2;
+  else if (hasAny(t, ['例如', '比如', '像是', '舉例', '有一次', '我家'])) s += 1;
+  if (hasAny(t, ['雖然', '但是', '不過', '然而', '另一方面', '兼顧'])) s += 1;
+  s += Math.min(2, [...t].length / 40);
+  if (/(.)\1{3,}|哈哈|呵呵|XD|隨便|不知道/i.test(t)) s -= 5;
+  return s;
+}
+
+/* ---------- 斷句：從每則理由抓出「主要論點」 ---------- */
+const SEG = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter('zh-Hant', { granularity: 'word' }) : null;
+const STOP = new Set(['因為', '所以', '我們', '如果', '可以', '應該', '需要', '這樣', '覺得', '認為', '但是', '不過', '可是', '雖然', '還是', '就是', '沒有', '一個', '他們', '大家', '自己', '這個', '那個', '比較', '非常', '贊成', '反對', '同意', '不同意', '而且', '也是', '就會', '才能', '時候', '什麼', '很多', '更多', '不會', '可能', '一定', '因此', '然後', '大部分', '大致', '強烈', '理由', '支持', '不支持', '必須', '例如', '比如', '像是', '根據', '我覺得', '我認為', '不應該', '不需要', '已經', '一直', '真的', '有人', '還有', '其實']);
+function keywords(list) {
+  const c = new Map();
+  list.forEach((r) => {
+    const seen = new Set();
+    const ws = SEG ? [...SEG.segment(r.reason)].filter((x) => x.isWordLike).map((x) => x.segment) : [];
+    ws.forEach((w) => { if (/^[一-鿿A-Za-z]{2,8}$/.test(w) && !STOP.has(w)) seen.add(w); });
+    seen.forEach((w) => c.set(w, (c.get(w) || 0) + 1));
+  });
+  return [...c].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 8).map((x) => x[0]);
+}
+/* 主要論點：取品質最高的幾則理由中「因為……」之後的那一句，去掉開頭的立場話 */
+function mainPoints(list) {
+  const out = [];
+  list.forEach((r) => {
+    if (out.length >= 3) return;
+    let t = r.reason.replace(/\s+/g, '');
+    const i = t.indexOf('因為');
+    if (i >= 0) t = t.slice(i + 2);
+    t = t.replace(/^(我|我們)?(非常|強烈|大致|大部分)?(贊成|反對|同意|不同意|支持|認為|覺得)[，,、。：:]?/, '');
+    t = t.split(/[。！!？?；;]/)[0];
+    // 太長就在逗號處截斷，保留完整的句子片段
+    const parts = t.split(/[，,]/); let acc = '';
+    for (const pt of parts) { if (acc && [...(acc + pt)].length > 34) break; acc += (acc ? '，' : '') + pt; }
+    t = acc.replace(/(如果|而且|但是|雖然|所以|例如)$/, '');
+    if ([...t].length >= 6 && !out.some((o) => o.slice(0, 6) === t.slice(0, 6))) out.push(t);
+  });
+  return out;
+}
+
+/* ---------- 畫出一方 ---------- */
+function sideHTML(key, title, sub, list) {
+  const maxN = Number($('maxN').value);
+  const mode = $('nameMode').value;
+  const sorted = list.slice().sort((a, b) => quality(b.reason) - quality(a.reason) || a.seat - b.seat);
+  const shown = sorted.filter((r) => !excluded.has(r.id));
+  const printed = shown.slice(0, maxN);
+  const pts = editedPoints[key] || mainPoints(printed.length ? printed : sorted);
+  const who = (r, i) => mode === 'full' ? `${r.seat} 號 ${r.name}` : mode === 'seat' ? `${r.seat} 號` : `意見 ${i + 1}`;
+
+  let body;
+  if (!list.length) body = `<p class="empty">本班目前沒有同學選擇「${esc(key)}」</p>`;
+  else {
+    let idx = 0;
+    body = `
+      <h3>主要論點</h3>
+      <ol class="points" data-key="${esc(key)}">${pts.map((p, i) => `<li><span class="n">${i + 1}</span><span class="x" contenteditable="true">${esc(p)}</span></li>`).join('')}</ol>
+      <h3>同學意見</h3>
+      ${sorted.map((r) => {
+        const on = !excluded.has(r.id) && printed.includes(r);
+        const label = on ? who(r, idx++) : who(r, 0);
+        return `<div class="quote${on ? '' : ' off'}"><input type="checkbox" class="pick" data-id="${r.id}" ${excluded.has(r.id) ? '' : 'checked'} title="勾選＝印出">
+          <span class="who">${esc(label)}：</span>${esc(r.reason)}</div>`;
+      }).join('')}
+      <div class="count">共 ${list.length} 位同學選擇「${esc(key)}」，公報印出 ${printed.length} 則</div>`;
+  }
+  return `<div class="hd"><div class="t">${title}</div><div class="s">${esc(sub)}（${list.length} 人）</div></div><div class="body">${body}</div>`;
+}
+
+function render() {
+  const pro = rows.filter((r) => r.island === PRO_KEY);
+  const con = rows.filter((r) => r.island === CON_KEY);
+  $('proSide').innerHTML = sideHTML(PRO_KEY, '正方意見書', `${PRO_KEY}・${CFG.VOTE.agree || '贊成'}本案`, pro);
+  $('conSide').innerHTML = sideHTML(CON_KEY, '反方意見書', `${CON_KEY}・${CFG.VOTE.disagree || '反對'}本案`, con);
+  document.querySelectorAll('.pick').forEach((cb) => cb.addEventListener('change', () => {
+    const id = Number(cb.dataset.id);
+    cb.checked ? excluded.delete(id) : excluded.add(id);
+    render();
+  }));
+  document.querySelectorAll('.points').forEach((ol) => ol.addEventListener('input', () => {
+    editedPoints[ol.dataset.key] = [...ol.querySelectorAll('.x')].map((x) => x.textContent);
+  }));
+  $('stamp').textContent = `資料時間：${new Date().toLocaleString('zh-TW', { hour12: false })}`;
+}
+
+function syncMeta() {
+  $('mCase').textContent = $('caseNo').value || '—';
+  $('mClass').textContent = currentClass || '—';
+  const d = $('voteDate').value;
+  $('mDate').textContent = d ? new Date(d + 'T00:00').toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }) : '—';
+  $('orgLine').textContent = (currentClass ? currentClass + '　' : '') + '班級公民投票';
+  document.documentElement.style.setProperty('--fs', $('fs').value + 'px');
+}
+
+async function load() {
+  if (!db || !currentClass) return;
+  const { data, error } = await db.from('arguments').select('*')
+    .eq('topic', TOPIC_ID).eq('class_name', currentClass).order('created_at', { ascending: true });
+  if (error) { warn('讀取資料失敗：' + error.message); return; }
+  rows = (data || []).filter((r) => r.reason && r.reason.trim());
+  rows.forEach((r) => { if (!seenIds.has(r.id)) { seenIds.add(r.id); if (quality(r.reason) < 0) excluded.add(r.id); } });
+  render();
+}
+
+async function setClass(name) {
+  name = (name || '').trim();
+  if (!name) { warn('請先輸入班級'); return; }
+  if (!db) { warn('找不到 config.js 或設定不完整：請把 bulletin.html 放在和 config.js 同一個資料夾'); return; }
+  $('warn').style.display = 'none';
+  currentClass = name;
+  try { localStorage.setItem('debate_teacher_class', name); } catch (_) {}
+  syncMeta();
+  if (channel) { await db.removeChannel(channel); channel = null; }
+  channel = db.channel('bulletin-' + Date.now())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'arguments', filter: `class_name=eq.${name}` },
+      () => { clearTimeout(timer); timer = setTimeout(load, 500); })
+    .subscribe((s) => { $('conn').textContent = s === 'SUBSCRIBED' ? '● 即時更新中' : ''; });
+  clearInterval(poll); poll = setInterval(load, 20000);
+  await load();
+}
+
+function init() {
+  if (!CFG) { warn('找不到 config.js：請把 bulletin.html 放在和 config.js 同一個資料夾'); return; }
+  document.title = '公投選舉公報｜' + TOPIC_TEXT;
+  $('question').textContent = TOPIC_TEXT;
+  if (SEG) [...SEG.segment(TOPIC_TEXT)].filter((x) => x.isWordLike).forEach((x) => STOP.add(x.segment));   // 題目本身的詞不列入關鍵詞
+  if (CFG.TOPIC.highlight) STOP.add(CFG.TOPIC.highlight);
+  $('agreeWord').textContent = CFG.VOTE.agree || '同意';
+  $('disagreeWord').textContent = CFG.VOTE.disagree || '不同意';
+  const g = ['一', '二', '三', '四', '五', '六'], n = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  $('classList').innerHTML = g.flatMap((a) => n.map((b) => `<option value="${a}年${b}班"></option>`)).join('');
+  $('loadBtn').addEventListener('click', () => setClass($('classInput').value));
+  $('classInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') setClass(e.target.value); });
+  ['caseNo', 'voteDate', 'fs'].forEach((id) => $(id).addEventListener('input', syncMeta));
+  ['nameMode', 'maxN'].forEach((id) => $(id).addEventListener('change', render));
+  $('paper').addEventListener('change', () => {
+    let st = $('pageSize'); if (!st) { st = document.createElement('style'); st.id = 'pageSize'; document.head.append(st); }
+    st.textContent = `@page { size: ${$('paper').value} portrait; margin: 10mm; }`;
+  });
+  $('printBtn').addEventListener('click', () => window.print());
+  syncMeta();
+  render();
+  if (!OK) { warn('config.js 的 SUPABASE_URL / SUPABASE_KEY 尚未填寫'); return; }
+  let saved = ''; try { saved = localStorage.getItem('debate_teacher_class') || ''; } catch (_) {}
+  if (saved) { $('classInput').value = saved; setClass(saved); }
+}
+init();
+</script>
+</body>
+</html>
